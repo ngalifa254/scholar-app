@@ -115,14 +115,13 @@ export default function DocumentsTab({ applicant }: Props) {
     <div className="space-y-4">
       {/* Fixed document slots */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <FileText className="w-4 h-4" /> Required Documents
+        <CardHeader>
+          <CardTitle>Required documents
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-1">
           {fixedError && (
-            <p className="text-xs text-destructive bg-destructive/10 px-3 py-1.5 rounded-md mb-2">
+            <p className="text-xs text-destructive bg-brick-soft px-3 py-1.5 rounded-md mb-2">
               {fixedError}
             </p>
           )}
@@ -136,9 +135,9 @@ export default function DocumentsTab({ applicant }: Props) {
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                    className={`w-7 h-7 rounded flex items-center justify-center shrink-0 ${
                       url
-                        ? "bg-emerald-100 text-emerald-700"
+                        ? "bg-leaf-soft text-primary"
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
@@ -185,16 +184,15 @@ export default function DocumentsTab({ applicant }: Props) {
             onChange={handleFixedFileChange}
           />
           <p className="text-[11px] text-muted-foreground pt-1">
-            Accepted: PDF, JPG, PNG · Saved automatically on selection.
+            Accepted: PDF, JPG, PNG. Saved automatically on selection.
           </p>
         </CardContent>
       </Card>
 
       {/* Other documents */}
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <FileText className="w-4 h-4" /> Other Documents
+        <CardHeader>
+          <CardTitle>Other documents
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -238,7 +236,7 @@ export default function DocumentsTab({ applicant }: Props) {
           )}
 
           {otherError && (
-            <p className="text-xs text-destructive bg-destructive/10 px-3 py-1.5 rounded-md">
+            <p className="text-xs text-destructive bg-brick-soft px-3 py-1.5 rounded-md">
               {otherError}
             </p>
           )}

@@ -2,32 +2,40 @@
 
 @layer base {
   :root {
-    --background: #F7F5F0;
-    --foreground: #252720;
-    --card: #F7F5F0;
-    --card-foreground: #252720;
-    --primary: #24543B;
+    --background: #FFFFFF;
+    --foreground: #14291D;
+    --card: #FFFFFF;
+    --card-foreground: #14291D;
+    --primary: #17523A;
     --primary-foreground: #FFFFFF;
-    --secondary: #EEECE5;
-    --secondary-foreground: #33362F;
-    --muted: #EFEEE8;
-    --muted-foreground: #77786F;
-    --accent: #24543B;
+    --secondary: #EEF5E6;
+    --secondary-foreground: #14291D;
+    --muted: #F1F5EE;
+    --muted-foreground: #55665B;
+    --accent: #17523A;
     --accent-foreground: #FFFFFF;
-    --destructive: #A85A55;
+    --destructive: #A8321F;
     --destructive-foreground: #FFFFFF;
-    --border: #DCDAD2;
-    --input: #D4D2CA;
-    --ring: #24543B;
-    --radius: 0.5rem;
+    --border: #DCE5D8;
+    --input: #B9C7B8;
+    --ring: #1890B8;
+    --radius: 0.375rem;
 
-    --sidebar-bg: #F7F5F0;
-    --sidebar-fg: #252720;
-    --sidebar-muted: #77786F;
+    /* Sky matches the studio backdrop in the scholar portraits, so photos
+       placed on it read as one picture. Leaf and sky both come from the logo. */
+    --sky: #39B6E6;
+    --sky-soft: #DDF1FA;
+    --leaf-soft: #E1F0D0;
+    --marigold: #FFC94A;
+    --brick-soft: #FBE3DE;
+
+    --sidebar-bg: #EEF5E6;
+    --sidebar-fg: #14291D;
+    --sidebar-muted: #3F5447;
     --sidebar-active: transparent;
-    --sidebar-hover: #EEECE5;
-    --sidebar-border: #DCDAD2;
-    --sidebar-accent: #24543B;
+    --sidebar-hover: #DFECD2;
+    --sidebar-border: #DFECD2;
+    --sidebar-accent: #17523A;
   }
 }
 
@@ -49,18 +57,24 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), monospace;
-  --font-editorial: Georgia, "Times New Roman", serif;
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-leaf-soft: var(--leaf-soft);
+  --color-marigold: var(--marigold);
+  --color-brick-soft: var(--brick-soft);
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-heading: var(--font-andika), var(--font-hanken), sans-serif;
   --radius-sm: calc(var(--radius) - 0.125rem);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 0.25rem);
   --radius-xl: calc(var(--radius) + 0.5rem);
 }
 
-* {
-  border-color: var(--border);
-  box-sizing: border-box;
+@layer base {
+  * {
+    border-color: var(--border);
+    box-sizing: border-box;
+  }
 }
 
 body {
@@ -73,7 +87,16 @@ body {
 
 h1,
 h2,
-h3,
-.font-editorial {
-  font-family: var(--font-editorial);
+h3 {
+  font-family: var(--font-heading);
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

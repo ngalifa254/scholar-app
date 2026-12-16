@@ -3,7 +3,6 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { ArrowLeft, Save, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,8 +79,8 @@ export default function BeneficiaryFormClient({ beneficiary }: Props) {
             </Link>
           </Button>
           <Separator orientation="vertical" className="h-4" />
-          <h1 className="text-xl font-semibold">
-            {isEdit ? `Edit — ${b!.firstName} ${b!.lastName}` : "Add Past Beneficiary"}
+          <h1 className="text-2xl font-bold">
+            {isEdit ? `Edit ${b!.firstName} ${b!.lastName}` : "Add Past Beneficiary"}
           </h1>
         </div>
         <Button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5">
@@ -91,20 +90,21 @@ export default function BeneficiaryFormClient({ beneficiary }: Props) {
       </div>
 
       {error && (
-        <p className="text-sm text-destructive bg-destructive/10 px-4 py-2 rounded-md">{error}</p>
+        <p className="text-sm text-destructive bg-brick-soft px-4 py-2 rounded-md">{error}</p>
       )}
 
       {/* Personal */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
         <Card>
-          <CardHeader><CardTitle>Personal Information</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Personal information</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center gap-4">
               <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="group relative w-16 h-16 rounded-full overflow-hidden bg-primary/10 flex items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary/60 transition-colors shrink-0"
+                aria-label={photoPreview ? "Change profile photo" : "Upload profile photo"}
+                className="group relative w-16 h-16 rounded-md overflow-hidden bg-sky-soft flex items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary/60 transition-colors shrink-0"
               >
                 {photoPreview ? (
                   <Image src={photoPreview} alt="Profile" fill unoptimized className="object-cover" sizes="64px" />
@@ -116,7 +116,7 @@ export default function BeneficiaryFormClient({ beneficiary }: Props) {
                 </div>
               </button>
               <div>
-                <p className="text-sm font-medium">Profile Photo</p>
+                <p className="text-sm font-medium">Profile photo</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {photoPreview ? "Click to change" : "Click to upload (optional)"}
                 </p>
@@ -124,70 +124,70 @@ export default function BeneficiaryFormClient({ beneficiary }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>First Name *</Label>
-                <Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="Kamau" />
+                <Label htmlFor="first-name">First name *</Label>
+                <Input id="first-name" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="Kamau" />
               </div>
               <div className="space-y-1.5">
-                <Label>Last Name *</Label>
-                <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Mwangi" />
+                <Label htmlFor="last-name">Last name *</Label>
+                <Input id="last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Mwangi" />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Location</Label>
-              <Input value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="Nairobi" />
+              <Label htmlFor="location">Location</Label>
+              <Input id="location" value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="Nairobi" />
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
-      {/* High School */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.06 } }}>
+      {/* High school */}
+      <div>
         <Card>
-          <CardHeader><CardTitle>High School</CardTitle></CardHeader>
+          <CardHeader><CardTitle>High school</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label>High School Name *</Label>
-              <Input value={form.highSchool} onChange={(e) => set("highSchool", e.target.value)} placeholder="Nyeri High School" />
+              <Label htmlFor="high-school-name">High school name *</Label>
+              <Input id="high-school-name" value={form.highSchool} onChange={(e) => set("highSchool", e.target.value)} placeholder="Nyeri High School" />
             </div>
             <div className="space-y-1.5">
-              <Label>Year Graduated</Label>
-              <Input type="number" min="2000" max="2030" value={form.yearGraduated} onChange={(e) => set("yearGraduated", e.target.value)} placeholder="2023" />
+              <Label htmlFor="year-graduated">Year graduated</Label>
+              <Input id="year-graduated" type="number" min="2000" max="2030" value={form.yearGraduated} onChange={(e) => set("yearGraduated", e.target.value)} placeholder="2023" />
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Current Status */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.12 } }}>
+      <div>
         <Card>
           <CardHeader><CardTitle>Current Status</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Status *</Label>
+              <Label htmlFor="status">Status *</Label>
               <Select value={form.currentStatus} onValueChange={(v) => set("currentStatus", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="status"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="university">In University</SelectItem>
-                  <SelectItem value="career">In Career</SelectItem>
+                  <SelectItem value="university">In university</SelectItem>
+                  <SelectItem value="career">In career</SelectItem>
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>{institutionLabel}</Label>
-              <Input value={form.institution} onChange={(e) => set("institution", e.target.value)} placeholder={form.currentStatus === "career" ? "ABC Company Ltd" : "University of Nairobi"} />
+              <Label htmlFor="institution">{institutionLabel}</Label>
+              <Input id="institution" value={form.institution} onChange={(e) => set("institution", e.target.value)} placeholder={form.currentStatus === "career" ? "ABC Company Ltd" : "University of Nairobi"} />
             </div>
             <div className="space-y-1.5">
-              <Label>{fieldLabel}</Label>
-              <Input value={form.fieldOfStudy} onChange={(e) => set("fieldOfStudy", e.target.value)} placeholder={form.currentStatus === "career" ? "Software Engineer" : "BSc Computer Science"} />
+              <Label htmlFor="field-of-study">{fieldLabel}</Label>
+              <Input id="field-of-study" value={form.fieldOfStudy} onChange={(e) => set("fieldOfStudy", e.target.value)} placeholder={form.currentStatus === "career" ? "Software Engineer" : "BSc Computer Science"} />
             </div>
             <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea rows={3} value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Any additional notes…" />
+              <Label htmlFor="notes">Notes</Label>
+              <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Any additional notes…" />
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
     </main>
   );
 }

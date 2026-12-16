@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import {
-  Settings,
   Calendar,
   BarChart3,
   Building2,
@@ -114,10 +112,10 @@ export default function SettingsClient({ initialSettings }: Props) {
         ) : (
           <Save className="w-4 h-4" />
         )}
-        {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved!" : "Save Changes"}
+        {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : "Save changes"}
       </Button>
       {saveState === "error" && (
-        <p className="text-sm text-red-500 flex items-center gap-1">
+        <p className="text-sm text-destructive flex items-center gap-1">
           <AlertCircle className="w-4 h-4" /> {saveError}
         </p>
       )}
@@ -126,17 +124,16 @@ export default function SettingsClient({ initialSettings }: Props) {
 
   return (
     <main className="flex-1 p-6 lg:p-8 space-y-6 max-w-3xl">
-      <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
         <div className="flex items-center gap-3 mb-1">
-          <Settings className="w-5 h-5 text-muted-foreground" />
-          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-3xl font-bold">Settings</h1>
         </div>
         <p className="text-sm text-muted-foreground">
           Manage your programme configuration, scoring weights, and data.
         </p>
-      </motion.div>
+      </div>
 
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.1 } }}>
+      <div>
         <Tabs defaultValue="programme">
           <TabsList className="mb-6">
             <TabsTrigger value="programme" className="flex items-center gap-1.5">
@@ -157,7 +154,7 @@ export default function SettingsClient({ initialSettings }: Props) {
           <TabsContent value="programme">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Scholarship Cycle</CardTitle>
+                <CardTitle>Scholarship cycle</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   Set the active scholarship year, application window, and intake quota.
                 </p>
@@ -165,16 +162,16 @@ export default function SettingsClient({ initialSettings }: Props) {
               <CardContent className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Scholarship Year</Label>
-                    <Input
+                    <Label htmlFor="scholarship-year">Scholarship year</Label>
+                    <Input id="scholarship-year"
                       value={form.scholarshipYear}
                       onChange={(e) => set("scholarshipYear", e.target.value)}
                       placeholder="e.g. 2025/2026"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Intake Quota</Label>
-                    <Input
+                    <Label htmlFor="intake-quota">Intake quota</Label>
+                    <Input id="intake-quota"
                       type="number"
                       min={1}
                       value={form.intakeQuota}
@@ -183,24 +180,24 @@ export default function SettingsClient({ initialSettings }: Props) {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Application Open Date</Label>
-                    <Input
+                    <Label htmlFor="applications-open">Applications open</Label>
+                    <Input id="applications-open"
                       type="date"
                       value={form.appOpenDate}
                       onChange={(e) => set("appOpenDate", e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Application Close Date</Label>
-                    <Input
+                    <Label htmlFor="applications-close">Applications close</Label>
+                    <Input id="applications-close"
                       type="date"
                       value={form.appCloseDate}
                       onChange={(e) => set("appCloseDate", e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Selection Deadline</Label>
-                    <Input
+                    <Label htmlFor="selection-deadline">Selection deadline</Label>
+                    <Input id="selection-deadline"
                       type="date"
                       value={form.selectionDeadline}
                       onChange={(e) => set("selectionDeadline", e.target.value)}
@@ -216,17 +213,17 @@ export default function SettingsClient({ initialSettings }: Props) {
           <TabsContent value="scoring">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Scoring Weights</CardTitle>
+                <CardTitle>Scoring weights</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   Adjust how each dimension contributes to the total score. Weights must sum to exactly 100%.
                 </p>
               </CardHeader>
               <CardContent className="space-y-5">
                 {[
-                  { key: "scoringChildStatus" as const, label: "Child Status", desc: "Orphan/guardian background" },
-                  { key: "scoringAcademic" as const, label: "Academic Merit (CBC)", desc: "EE / ME / AE / BE level" },
-                  { key: "scoringCharacter" as const, label: "Character & Leadership", desc: "Excellent → Below Average" },
-                  { key: "scoringHardship" as const, label: "Hardship Indicators", desc: "Number of hardship factors" },
+                  { key: "scoringChildStatus" as const, label: "Child status", desc: "Orphan/guardian background" },
+                  { key: "scoringAcademic" as const, label: "Academic merit (CBC)", desc: "EE / ME / AE / BE level" },
+                  { key: "scoringCharacter" as const, label: "Character & Leadership", desc: "Excellent to below average" },
+                  { key: "scoringHardship" as const, label: "Hardship indicators", desc: "Number of hardship factors" },
                 ].map(({ key, label, desc }) => (
                   <div key={key} className="flex items-center gap-4">
                     <div className="flex-1 min-w-0">
@@ -239,6 +236,7 @@ export default function SettingsClient({ initialSettings }: Props) {
                         min={0}
                         max={100}
                         value={form[key]}
+                        aria-label={`${label} weight, percent`}
                         onChange={(e) => set(key, Number(e.target.value))}
                         className="w-20 text-right"
                       />
@@ -247,9 +245,9 @@ export default function SettingsClient({ initialSettings }: Props) {
                   </div>
                 ))}
 
-                <div className={`flex items-center justify-between text-sm font-medium px-1 pt-1 border-t border-border ${weightsValid ? "text-emerald-600" : "text-red-500"}`}>
+                <div className={`flex items-center justify-between text-sm font-medium px-1 pt-1 border-t border-border ${weightsValid ? "text-primary" : "text-destructive"}`}>
                   <span>Total</span>
-                  <span>{weightSum}%{weightsValid ? " ✓" : " (must equal 100%)"}</span>
+                  <span>{weightSum}%{weightsValid ? "" : " (must equal 100%)"}</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -261,7 +259,7 @@ export default function SettingsClient({ initialSettings }: Props) {
                     className="flex items-center gap-2"
                   >
                     {recomputing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                    Recompute All Scores
+                    Recompute all scores
                   </Button>
                 </div>
                 {recomputeMsg && (
@@ -275,7 +273,7 @@ export default function SettingsClient({ initialSettings }: Props) {
           <TabsContent value="organisation">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Organisation Profile</CardTitle>
+                <CardTitle>Organisation profile</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   Foundation details used across the app and in exported reports.
                 </p>
@@ -283,24 +281,24 @@ export default function SettingsClient({ initialSettings }: Props) {
               <CardContent className="space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label>Organisation Name</Label>
-                    <Input
+                    <Label htmlFor="organisation-name">Organisation name</Label>
+                    <Input id="organisation-name"
                       value={form.orgName}
                       onChange={(e) => set("orgName", e.target.value)}
                       placeholder="Wahome Foundation"
                     />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <Label>Tagline</Label>
-                    <Input
+                    <Label htmlFor="tagline">Tagline</Label>
+                    <Input id="tagline"
                       value={form.orgTagline}
                       onChange={(e) => set("orgTagline", e.target.value)}
                       placeholder="Inspire & Empower"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Contact Email</Label>
-                    <Input
+                    <Label htmlFor="contact-email">Contact email</Label>
+                    <Input id="contact-email"
                       type="email"
                       value={form.orgEmail}
                       onChange={(e) => set("orgEmail", e.target.value)}
@@ -308,8 +306,8 @@ export default function SettingsClient({ initialSettings }: Props) {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Contact Phone</Label>
-                    <Input
+                    <Label htmlFor="contact-phone">Contact phone</Label>
+                    <Input id="contact-phone"
                       value={form.orgPhone}
                       onChange={(e) => set("orgPhone", e.target.value)}
                       placeholder="+254 700 000 000"
@@ -325,7 +323,7 @@ export default function SettingsClient({ initialSettings }: Props) {
           <TabsContent value="export">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Data Export</CardTitle>
+                <CardTitle>Data export</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   Download records as CSV files for reporting or offline use.
                 </p>
@@ -334,23 +332,23 @@ export default function SettingsClient({ initialSettings }: Props) {
                 {[
                   {
                     key: "applicants" as const,
-                    label: "Scholarship Applicants",
+                    label: "Scholarship applicants",
                     desc: "Name, school, score, status, applied date, rank",
                   },
                   {
                     key: "scholars" as const,
-                    label: "Current Scholars",
+                    label: "Current scholars",
                     desc: "Name, school, grade, status, year joined",
                   },
                   {
                     key: "beneficiaries" as const,
-                    label: "Past Beneficiaries",
+                    label: "Past beneficiaries",
                     desc: "Name, high school, graduation year, current institution",
                   },
                 ].map(({ key, label, desc }) => (
                   <div
                     key={key}
-                    className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted/30 transition-colors"
+                    className="flex items-center justify-between p-4 rounded-lg border border-border hover:bg-muted transition-colors"
                   >
                     <div>
                       <p className="text-sm font-medium">{label}</p>
@@ -377,7 +375,7 @@ export default function SettingsClient({ initialSettings }: Props) {
           </TabsContent>
 
         </Tabs>
-      </motion.div>
+      </div>
     </main>
   );
 }

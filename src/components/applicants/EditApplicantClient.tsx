@@ -3,8 +3,7 @@
 import { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowLeft, Save, Check, Camera } from "lucide-react";
+import { ArrowLeft, Save, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -94,24 +93,24 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             </Link>
           </Button>
           <Separator orientation="vertical" className="h-4" />
-          <h1 className="text-xl font-semibold">
-            Edit — {original.firstName} {original.lastName}
+          <h1 className="text-2xl font-bold">
+            Edit {original.firstName} {original.lastName}
           </h1>
         </div>
         <Button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5">
           <Save className="w-4 h-4" />
-          {saving ? "Saving…" : "Save Changes"}
+          {saving ? "Saving…" : "Save changes"}
         </Button>
       </div>
 
       {error && (
-        <p className="text-sm text-destructive bg-destructive/10 px-4 py-2 rounded-md">{error}</p>
+        <p className="text-sm text-destructive bg-brick-soft px-4 py-2 rounded-md">{error}</p>
       )}
 
       {/* Personal */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
         <Card>
-          <CardHeader><CardTitle>Personal Information</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Personal information</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {/* Photo picker */}
             <div className="flex items-center gap-4">
@@ -125,7 +124,8 @@ export default function EditApplicantClient({ applicant: original }: Props) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="group relative w-16 h-16 rounded-full overflow-hidden bg-primary/10 flex items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary/60 transition-colors shrink-0"
+                aria-label={photoPreview ? "Change profile photo" : "Upload profile photo"}
+                className="group relative w-16 h-16 rounded-md overflow-hidden bg-sky-soft flex items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary/60 transition-colors shrink-0"
               >
                 {photoPreview ? (
                   <Image src={photoPreview} alt="Profile" fill unoptimized className="object-cover" sizes="64px" />
@@ -137,7 +137,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
                 </div>
               </button>
               <div>
-                <p className="text-sm font-medium">Profile Photo</p>
+                <p className="text-sm font-medium">Profile photo</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {photoPreview ? "Click photo to change" : "Click to upload a photo"}
                 </p>
@@ -146,60 +146,60 @@ export default function EditApplicantClient({ applicant: original }: Props) {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>First Name</Label>
-                <Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />
+                <Label htmlFor="first-name">First name</Label>
+                <Input id="first-name" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Last Name</Label>
-                <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
+                <Label htmlFor="last-name">Last name</Label>
+                <Input id="last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Date of Birth</Label>
-                <Input type="date" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} />
+                <Label htmlFor="date-of-birth">Date of birth</Label>
+                <Input id="date-of-birth" type="date" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Age</Label>
-                <Input type="number" min="10" max="20" value={form.age} onChange={(e) => set("age", e.target.value)} />
+                <Label htmlFor="age">Age</Label>
+                <Input id="age" type="number" min="10" max="20" value={form.age} onChange={(e) => set("age", e.target.value)} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Nationality</Label>
-                <Input value={form.nationality} onChange={(e) => set("nationality", e.target.value)} />
+                <Label htmlFor="nationality">Nationality</Label>
+                <Input id="nationality" value={form.nationality} onChange={(e) => set("nationality", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Location</Label>
-                <Input value={form.location} onChange={(e) => set("location", e.target.value)} />
+                <Label htmlFor="location">Location</Label>
+                <Input id="location" value={form.location} onChange={(e) => set("location", e.target.value)} />
               </div>
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* School */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.06 } }}>
+      <div>
         <Card>
           <CardHeader><CardTitle>School</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label>School</Label>
-              <Input value={form.institution} onChange={(e) => set("institution", e.target.value)} />
+              <Label htmlFor="school">School</Label>
+              <Input id="school" value={form.institution} onChange={(e) => set("institution", e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Programme / Subject</Label>
-                <Input value={form.program} onChange={(e) => set("program", e.target.value)} />
+                <Label htmlFor="programme-subject">Programme / Subject</Label>
+                <Input id="programme-subject" value={form.program} onChange={(e) => set("program", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Grade</Label>
+                <Label htmlFor="grade">Grade</Label>
                 <Select value={form.yearOfStudy} onValueChange={(v) => set("yearOfStudy", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="grade"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {[7, 8, 9, 10, 11, 12].map((g) => (
                       <SelectItem key={g} value={String(g)}>Grade {g}</SelectItem>
@@ -210,17 +210,17 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Family & Status */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.12 } }}>
+      <div>
         <Card>
           <CardHeader><CardTitle>Family &amp; Status</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label>Child Status</Label>
+              <Label htmlFor="child-status">Child status</Label>
               <Select value={form.childStatus} onValueChange={(v) => set("childStatus", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="child-status"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="double_orphan">Double Orphan (Both Parents Deceased)</SelectItem>
                   <SelectItem value="single_orphan">Single Orphan (One Parent Deceased)</SelectItem>
@@ -232,18 +232,18 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Guardian Name</Label>
-                <Input value={form.guardianName} onChange={(e) => set("guardianName", e.target.value)} />
+                <Label htmlFor="guardian-name">Guardian name</Label>
+                <Input id="guardian-name" value={form.guardianName} onChange={(e) => set("guardianName", e.target.value)} />
               </div>
               <div className="space-y-1.5">
-                <Label>Guardian Contact</Label>
-                <Input value={form.guardianContact} onChange={(e) => set("guardianContact", e.target.value)} />
+                <Label htmlFor="guardian-contact">Guardian contact</Label>
+                <Input id="guardian-contact" value={form.guardianContact} onChange={(e) => set("guardianContact", e.target.value)} />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Status</Label>
+              <Label htmlFor="status">Status</Label>
               <Select value={form.status} onValueChange={(v) => set("status", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="status"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="pending">Pending</SelectItem>
                   <SelectItem value="reviewed">Reviewed</SelectItem>
@@ -254,18 +254,18 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Assessment */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.18 } }}>
+      <div>
         <Card>
-          <CardHeader><CardTitle>Academic Assessment</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Academic assessment</CardTitle></CardHeader>
           <CardContent className="space-y-5">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Academic Merit (CBC)</Label>
+                <Label htmlFor="academic-merit-cbc">Academic merit (CBC)</Label>
                 <Select value={form.academicMerit} onValueChange={(v) => set("academicMerit", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="academic-merit-cbc"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ee">Exceeds Expectation (EE)</SelectItem>
                     <SelectItem value="me">Meets Expectation (ME)</SelectItem>
@@ -275,9 +275,9 @@ export default function EditApplicantClient({ applicant: original }: Props) {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Character &amp; Leadership</Label>
+                <Label htmlFor="character-leadership">Character &amp; Leadership</Label>
                 <Select value={form.characterLeadership} onValueChange={(v) => set("characterLeadership", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="character-leadership"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="excellent">Excellent</SelectItem>
                     <SelectItem value="good">Good</SelectItem>
@@ -289,7 +289,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             </div>
 
             <div className="space-y-2">
-              <Label>Hardship Indicators</Label>
+              <Label>Hardship indicators</Label>
               <div className="space-y-2.5 pt-1">
                 {([
                   { key: "hardshipChronicallyIll" as const, label: "Has a chronically ill family member" },
@@ -298,25 +298,21 @@ export default function EditApplicantClient({ applicant: original }: Props) {
                   { key: "hardshipNoCleanWater" as const, label: "Lack of clean water and connection to the power grid" },
                 ] as const).map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-3 cursor-pointer group">
-                    <div
-                      className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
-                        form[key]
-                          ? "bg-primary border-primary"
-                          : "border-border group-hover:border-primary/50"
-                      }`}
-                      onClick={() => toggle(key)}
-                    >
-                      {form[key] && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
-                    </div>
-                    <span className="text-sm text-foreground" onClick={() => toggle(key)}>{label}</span>
+                    <input
+                        type="checkbox"
+                        checked={form[key]}
+                        onChange={() => toggle(key)}
+                        className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                      />
+                    <span className="text-sm text-foreground">{label}</span>
                   </label>
                 ))}
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea
+              <Label htmlFor="notes">Notes</Label>
+              <Textarea id="notes"
                 rows={4}
                 value={form.notes}
                 onChange={(e) => set("notes", e.target.value)}
@@ -324,12 +320,12 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5">
           <Save className="w-4 h-4" />
-          {saving ? "Saving…" : "Save Changes"}
+          {saving ? "Saving…" : "Save changes"}
         </Button>
       </div>
     </main>

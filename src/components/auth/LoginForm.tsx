@@ -79,10 +79,10 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-sm border-y border-border py-7">
+    <div className="w-full max-w-sm">
       <div className="mb-6">
-        <h1 className="text-xl font-semibold">Staff sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in to the Wahome Foundation Student Center.</p>
+        <h1 className="text-2xl font-bold">Staff sign in</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Use your Wahome Foundation staff account.</p>
       </div>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">

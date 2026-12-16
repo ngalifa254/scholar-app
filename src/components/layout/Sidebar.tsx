@@ -2,97 +2,81 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { motion, MotionConfig } from "framer-motion";
 import {
-  LayoutDashboard,
-  Users,
-  UserPlus,
-  FileText,
-  Settings,
-  GraduationCap,
   Award,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_GROUPS = [
-  {
-    label: "Overview",
-    items: [
-      { label: "Dashboard", href: "/", icon: LayoutDashboard },
-    ],
-  },
-  {
-    label: "Applications",
-    items: [
-      { label: "Applicants", href: "/applicants", icon: Users },
-      { label: "Add Applicant", href: "/applicants/new", icon: UserPlus },
-    ],
-  },
-  {
-    label: "Beneficiaries",
-    items: [
-      { label: "Scholars", href: "/scholars", icon: GraduationCap },
-      { label: "Past Beneficiaries", href: "/past-beneficiaries", icon: Award },
-    ],
-  },
-  {
-    label: "Management",
-    items: [
-      { label: "Forms", href: "/forms", icon: FileText },
-      { label: "Settings", href: "/settings", icon: Settings },
-    ],
-  },
+  [
+    { label: "Dashboard", href: "/", icon: LayoutDashboard },
+    { label: "Applicants", href: "/applicants", icon: Users },
+    { label: "Scholars", href: "/scholars", icon: GraduationCap },
+    { label: "Past beneficiaries", href: "/past-beneficiaries", icon: Award },
+  ],
+  [
+    { label: "Forms", href: "/forms", icon: FileText },
+    { label: "Settings", href: "/settings", icon: Settings },
+  ],
 ];
+
+const ITEM_CLASS =
+  "relative flex h-11 w-full items-center justify-center gap-3 rounded-md text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:justify-start lg:px-3";
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(href + "/");
   }
 
-  return (
-    <aside
-      className="sticky top-0 flex h-screen w-16 shrink-0 flex-col transition-[width] duration-200 lg:w-52"
-      style={{ background: "var(--sidebar-bg)", borderRight: "1px solid var(--sidebar-border)" }}
-    >
-      {/* Logo */}
-      <div
-        className="flex shrink-0 flex-col items-center gap-1.5 px-2 py-3 lg:items-start lg:px-4"
-        style={{ borderBottom: "1px solid var(--sidebar-border)" }}
-      >
-        <Image
-          src="/wahome-logo.png"
-          alt="Wahome Foundation"
-          width={40}
-          height={40}
-          priority
-          className="h-9 w-9 object-cover object-left lg:hidden"
-        />
-        <Image
-          src="/wahome-logo.png"
-          alt="Wahome Foundation"
-          width={120}
-          height={35}
-          priority
-          className="hidden h-auto w-[120px] object-contain lg:block"
-        />
-        <span className="hidden text-xs tracking-wide text-muted-foreground lg:block">Student Center</span>
-      </div>
+  async function handleSignOut() {
+    await fetch("/api/auth/session", { method: "DELETE" });
+    router.replace("/login");
+    router.refresh();
+  }
 
-      {/* Nav */}
-      <nav className="space-y-5 overflow-y-auto px-1 py-4 lg:px-2">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p
-              className="mb-1 hidden px-2 text-[10px] font-semibold uppercase tracking-widest lg:block"
-              style={{ color: "var(--sidebar-muted)" }}
-            >
-              {group.label}
-            </p>
-            <ul className="space-y-px">
-              {group.items.map((item) => {
+  return (
+    <MotionConfig reducedMotion="user">
+      <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col bg-[var(--sidebar-bg)] px-2 pb-3 lg:w-60 lg:px-3">
+        <Link
+          href="/"
+          aria-label="Wahome Foundation Student Center, dashboard"
+          className="mb-5 mt-5 flex shrink-0 flex-col items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:items-start lg:px-3"
+        >
+          <Image
+            src="/wahome-logo.png"
+            alt=""
+            width={40}
+            height={40}
+            priority
+            className="h-9 w-9 object-cover object-left lg:hidden"
+          />
+          <Image
+            src="/wahome-logo.png"
+            alt=""
+            width={150}
+            height={43}
+            priority
+            className="hidden h-auto w-[150px] lg:block"
+          />
+          <span className="mt-2 hidden font-heading text-base text-foreground lg:block">Student Center</span>
+        </Link>
+
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-6 overflow-y-auto p-0.5">
+          {NAV_GROUPS.map((items) => (
+            <ul key={items[0].href} className="space-y-1">
+              {items.map((item) => {
                 const active = isActive(item.href);
                 return (
                   <li key={item.href}>
@@ -100,48 +84,45 @@ export function Sidebar() {
                       href={item.href}
                       title={item.label}
                       aria-label={item.label}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center justify-center gap-2.5 border-l-2 border-transparent px-0 py-2 text-sm transition-all duration-100 lg:justify-start lg:px-2",
+                        ITEM_CLASS,
                         active
-                          ? "border-l-primary font-medium text-primary"
-                          : "hover:text-foreground"
+                          ? "font-semibold text-primary-foreground"
+                          : "text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-foreground"
                       )}
-                      style={
-                        active
-                          ? {
-                              color: "var(--sidebar-accent)",
-                            }
-                          : {
-                              color: "var(--sidebar-muted)",
-                            }
-                      }
-                      onMouseEnter={(e) => {
-                        if (!active) {
-                          (e.currentTarget as HTMLElement).style.color =
-                            "var(--sidebar-fg)";
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (!active) {
-                          (e.currentTarget as HTMLElement).style.color =
-                            "var(--sidebar-muted)";
-                        }
-                      }}
                     >
-                      <item.icon
-                        className="w-4 h-4 shrink-0"
-                        style={active ? { color: "var(--sidebar-accent)" } : {}}
-                      />
-                      <span className="hidden lg:inline">{item.label}</span>
+                      {active && (
+                        <motion.span
+                          layoutId="sidebar-active"
+                          className="absolute inset-0 rounded-md bg-primary"
+                          transition={{ type: "spring", stiffness: 520, damping: 42 }}
+                        />
+                      )}
+                      <item.icon className="relative h-[18px] w-[18px] shrink-0" />
+                      <span className="relative hidden lg:inline">{item.label}</span>
                     </Link>
                   </li>
                 );
               })}
             </ul>
-          </div>
-        ))}
-      </nav>
+          ))}
+        </nav>
 
-    </aside>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          title="Sign out"
+          aria-label="Sign out"
+          className={cn(
+            ITEM_CLASS,
+            "shrink-0 cursor-pointer text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+          )}
+        >
+          <LogOut className="h-[18px] w-[18px] shrink-0" />
+          <span className="hidden lg:inline">Sign out</span>
+        </button>
+      </aside>
+    </MotionConfig>
   );
 }

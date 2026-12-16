@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Search,
   FileText,
@@ -57,74 +56,50 @@ interface FolderDef {
   label: string;
   description: string;
   icon: React.ElementType;
-  iconBg: string;
-  iconColor: string;
-  borderColor: string;
 }
 
 const FOLDERS: FolderDef[] = [
   {
     key: "scholarship_docs",
-    label: "Scholarship Documents",
+    label: "Scholarship documents",
     description: "Application forms, award letters, scholarship agreements",
     icon: GraduationCap,
-    iconBg: "bg-blue-100",
-    iconColor: "text-blue-600",
-    borderColor: "hover:border-blue-300",
   },
   {
     key: "submissions",
     label: "Submissions",
     description: "Scholar report cards and applicant uploaded documents",
     icon: Inbox,
-    iconBg: "bg-emerald-100",
-    iconColor: "text-emerald-600",
-    borderColor: "hover:border-emerald-300",
   },
   {
     key: "report_cards",
-    label: "Report Cards",
+    label: "Report cards",
     description: "Term 1, 2 and 3 report cards from current scholars",
     icon: ClipboardList,
-    iconBg: "bg-teal-100",
-    iconColor: "text-teal-600",
-    borderColor: "hover:border-teal-300",
   },
   {
     key: "tools",
     label: "Tools",
     description: "Scoring sheets, evaluation checklists, calculators",
     icon: Wrench,
-    iconBg: "bg-violet-100",
-    iconColor: "text-violet-600",
-    borderColor: "hover:border-violet-300",
   },
   {
     key: "resources",
     label: "Resources",
     description: "Guidelines, FAQs, reference materials",
     icon: BookOpen,
-    iconBg: "bg-amber-100",
-    iconColor: "text-amber-600",
-    borderColor: "hover:border-amber-300",
   },
   {
     key: "archives",
     label: "Archives",
     description: "Archived and inactive forms",
     icon: Archive,
-    iconBg: "bg-slate-100",
-    iconColor: "text-slate-500",
-    borderColor: "hover:border-slate-300",
   },
   {
     key: "other",
     label: "Other",
     description: "Miscellaneous documents",
     icon: FolderOpen,
-    iconBg: "bg-gray-100",
-    iconColor: "text-gray-500",
-    borderColor: "hover:border-gray-300",
   },
 ];
 
@@ -132,12 +107,12 @@ const FOLDERS: FolderDef[] = [
 
 function StatusBadge({ status }: { status: FormTemplate["status"] }) {
   const styles = {
-    active: "bg-primary/10 text-primary border border-primary/20",
-    draft: "bg-amber-50 text-amber-700 border border-amber-200",
-    archived: "bg-slate-50 text-slate-600 border border-slate-200",
+    active: "bg-leaf-soft text-primary",
+    draft: "bg-marigold text-foreground",
+    archived: "bg-muted text-muted-foreground",
   };
   return (
-    <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${styles[status]}`}>
+    <span className={`px-2 py-0.5 rounded text-xs font-medium ${styles[status]}`}>
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   );
@@ -177,7 +152,7 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
 
   function folderCount(key: FolderKey): string {
     if (key === "submissions") {
-      return `${scholars.length} scholars · ${applicants.length} applicants`;
+      return `${scholars.length} scholars, ${applicants.length} applicants`;
     }
     if (key === "report_cards") {
       return `${scholars.length} scholar${scholars.length !== 1 ? "s" : ""}`;
@@ -197,28 +172,23 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
       <main className="flex-1 p-6 lg:p-8 space-y-6">
         <div>
           <div className="flex items-center gap-2 mb-0.5">
-            <FileText className="w-5 h-5 text-muted-foreground" />
-            <h1 className="text-2xl font-semibold tracking-tight">Forms</h1>
+            <h1 className="text-3xl font-bold">Forms</h1>
           </div>
           <p className="text-sm text-muted-foreground">
             Select a folder to view and manage documents.
           </p>
         </div>
 
-        <motion.div
-          className="divide-y border-y border-border"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
+          className="divide-y border-b border-border"
         >
-          {FOLDERS.map((folder, i) => {
+          {FOLDERS.map((folder) => {
             const Icon = folder.icon;
             return (
-              <motion.button
+              <button
                 key={folder.key}
                 onClick={() => setView(folder.key)}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0, transition: { delay: i * 0.06 } }}
-                className="group flex w-full items-start gap-4 py-4 text-left transition-colors hover:bg-white/40"
+                className="group flex w-full items-start gap-4 py-4 text-left transition-colors hover:bg-muted"
               >
                 <div className="flex items-start gap-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center">
@@ -236,10 +206,10 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
                     </p>
                   </div>
                 </div>
-              </motion.button>
+              </button>
             );
           })}
-        </motion.div>
+        </div>
       </main>
     );
   }
@@ -268,11 +238,11 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
             <ArrowLeft className="w-4 h-4 mr-1" /> Forms
           </Button>
           <span className="text-muted-foreground">/</span>
-          <h1 className="text-lg font-semibold">{currentFolder?.label}</h1>
+          <h1 className="text-2xl font-bold">{currentFolder?.label}</h1>
         </div>
         {view !== "submissions" && (
           <Button variant="ghost" className="flex items-center gap-1.5 text-primary" size="sm">
-            <Plus className="w-4 h-4" /> New Form
+            <Plus className="w-4 h-4" /> New form
           </Button>
         )}
       </div>
@@ -292,7 +262,7 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
         </div>
         {!isSpecial && (
           <Select value={formStatusFilter} onValueChange={(value) => setFormStatusFilter(value as FormTemplate["status"] | "all")}>
-            <SelectTrigger className="w-full sm:w-40"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectTrigger aria-label="Filter by status" className="w-full sm:w-40"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="active">Active</SelectItem>
@@ -305,32 +275,30 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
 
       {/* ── REPORT CARDS FOLDER ─────────────────────────────────────────────── */}
       {view === "report_cards" && (
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-          <div className="overflow-x-auto border-y border-border">
+        <div>
+          <div className="overflow-x-auto border-b border-border">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/30">
-                  <TableHead className="w-10">#</TableHead>
+                <TableRow className="bg-transparent">
                   <TableHead>Scholar</TableHead>
                   <TableHead className="hidden md:table-cell">School</TableHead>
                   <TableHead className="hidden sm:table-cell">Grade</TableHead>
                   <TableHead>Term 1</TableHead>
                   <TableHead>Term 2</TableHead>
                   <TableHead>Term 3</TableHead>
-                  <TableHead className="w-16" />
+                  <TableHead className="w-16"><span className="sr-only">Actions</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredScholars.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                       No scholars yet.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredScholars.map((s, i) => (
+                  filteredScholars.map((s) => (
                     <TableRow key={s.id}>
-                      <TableCell className="text-muted-foreground text-xs font-mono">{i + 1}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2.5">
                           <ApplicantAvatar firstName={s.firstName} lastName={s.lastName} photoUrl={s.profilePhotoUrl} size={28} />
@@ -341,7 +309,7 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
                       </TableCell>
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground truncate max-w-[160px]">{s.school}</TableCell>
                       <TableCell className="hidden sm:table-cell">
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground border border-border font-medium">G{s.grade}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-muted text-foreground font-medium">G{s.grade}</span>
                       </TableCell>
                       <TableCell><DocLink url={s.term1ReportUrl} /></TableCell>
                       <TableCell><DocLink url={s.term2ReportUrl} /></TableCell>
@@ -357,14 +325,12 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
               </TableBody>
             </Table>
           </div>
-        </motion.div>
+        </div>
       )}
 
       {/* ── SUBMISSIONS FOLDER ─────────────────────────────────────────────── */}
       {view === "submissions" && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           className="space-y-4"
         >
           {/* Sub-tabs */}
@@ -379,38 +345,36 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {tab === "scholars" ? "Scholar Report Cards" : "Applicant Documents"}
+                {tab === "scholars" ? "Scholar report cards" : "Applicant documents"}
               </button>
             ))}
           </div>
 
-          {/* Scholar Report Cards */}
+          {/* Scholar report cards */}
           {submissionsTab === "scholars" && (
-            <div className="overflow-x-auto border-y border-border">
+            <div className="overflow-x-auto border-b border-border">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead className="w-10">#</TableHead>
+                  <TableRow className="bg-transparent">
                     <TableHead>Scholar</TableHead>
                     <TableHead className="hidden md:table-cell">School</TableHead>
                     <TableHead className="hidden sm:table-cell">Grade</TableHead>
                     <TableHead>Term 1</TableHead>
                     <TableHead>Term 2</TableHead>
                     <TableHead>Term 3</TableHead>
-                    <TableHead className="w-16" />
+                    <TableHead className="w-16"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredScholars.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                         No scholars yet.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredScholars.map((s, i) => (
+                    filteredScholars.map((s) => (
                       <TableRow key={s.id}>
-                        <TableCell className="text-muted-foreground text-xs font-mono">{i + 1}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2.5">
                             <ApplicantAvatar firstName={s.firstName} lastName={s.lastName} photoUrl={s.profilePhotoUrl} size={28} />
@@ -421,7 +385,7 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
                         </TableCell>
                         <TableCell className="hidden md:table-cell text-sm text-muted-foreground truncate max-w-[160px]">{s.school}</TableCell>
                         <TableCell className="hidden sm:table-cell">
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground border border-border font-medium">G{s.grade}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-muted text-foreground font-medium">G{s.grade}</span>
                         </TableCell>
                         <TableCell><DocLink url={s.term1ReportUrl} /></TableCell>
                         <TableCell><DocLink url={s.term2ReportUrl} /></TableCell>
@@ -439,35 +403,33 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
             </div>
           )}
 
-          {/* Applicant Documents */}
+          {/* Applicant documents */}
           {submissionsTab === "applicants" && (
-            <div className="overflow-x-auto border-y border-border">
+            <div className="overflow-x-auto border-b border-border">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead className="w-10">#</TableHead>
+                  <TableRow className="bg-transparent">
                     <TableHead>Applicant</TableHead>
                     <TableHead className="hidden md:table-cell">School</TableHead>
                     <TableHead>Guardian ID</TableHead>
                     <TableHead className="hidden sm:table-cell">Gr.8 Report</TableHead>
                     <TableHead className="hidden lg:table-cell">Recommendation</TableHead>
                     <TableHead>Other</TableHead>
-                    <TableHead className="w-16" />
+                    <TableHead className="w-16"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredApplicants.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
+                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
                         No applicants yet.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredApplicants.map((a, i) => {
+                    filteredApplicants.map((a) => {
                       const otherCount = a.otherDocs?.length ?? 0;
                       return (
                         <TableRow key={a.id}>
-                          <TableCell className="text-muted-foreground text-xs font-mono">{i + 1}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2.5">
                               <ApplicantAvatar firstName={a.firstName} lastName={a.lastName} photoUrl={a.profilePhotoUrl} size={28} />
@@ -500,17 +462,15 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
               </Table>
             </div>
           )}
-        </motion.div>
+        </div>
       )}
 
       {/* ── FORM-TEMPLATE FOLDERS ──────────────────────────────────────────── */}
       {!isSpecial && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
         >
           {folderForms.length === 0 ? (
-            <div className="border-y border-border py-12 text-center text-sm text-muted-foreground">
+            <div className="border-b border-border py-12 text-center text-sm text-muted-foreground">
               This folder is empty.{" "}
               <button className="text-primary underline hover:no-underline">
                 Add a form
@@ -518,12 +478,10 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
               to get started.
             </div>
           ) : (
-            <div className="border-y border-border">
-              {folderForms.map((form, i) => (
-                <motion.div
+            <div className="border-b border-border">
+              {folderForms.map((form) => (
+                <div
                   key={form.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0, transition: { delay: i * 0.06 } }}
                 >
                   <Card className="group">
                     <CardContent className="flex flex-col gap-3 p-0 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -535,13 +493,13 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
                           <StatusBadge status={form.status} />
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100">
+                              <Button variant="ghost" size="icon" aria-label="More actions" className="h-8 w-8 text-muted-foreground">
                                 <MoreHorizontal className="w-4 h-4" />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem className="flex items-center gap-2">
-                                <Edit2 className="w-4 h-4" /> Edit Form
+                                <Edit2 className="w-4 h-4" /> Edit form
                               </DropdownMenuItem>
                               <DropdownMenuItem className="flex items-center gap-2">
                                 <Archive className="w-4 h-4" /> Archive
@@ -574,11 +532,11 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
                       </div>
                     </CardContent>
                   </Card>
-                </motion.div>
+                </div>
               ))}
             </div>
           )}
-        </motion.div>
+        </div>
       )}
 
       <ManagedFiles

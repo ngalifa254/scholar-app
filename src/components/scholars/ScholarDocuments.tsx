@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Clock3, ExternalLink, FileText, Loader2, MessageSquareText, Upload } from "lucide-react";
+import { ExternalLink, FileText, Loader2, MessageSquareText, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -75,9 +75,8 @@ export default function ScholarDocuments({ scholar }: Props) {
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <Clock3 className="h-4 w-4" /> Activity Log
+        <CardHeader>
+          <CardTitle>Activity log
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -130,20 +129,19 @@ export default function ScholarDocuments({ scholar }: Props) {
       </Card>
 
       <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <FileText className="h-4 w-4" /> Application Documents
+        <CardHeader>
+          <CardTitle>Application documents
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-1">
-          {error && <p className="mb-2 rounded-sm bg-destructive/10 px-3 py-1.5 text-xs text-destructive">{error}</p>}
+          {error && <p className="mb-2 rounded-sm bg-brick-soft px-3 py-1.5 text-xs text-destructive">{error}</p>}
           {DOCS.map(({ key, label, hint }) => {
             const url = urls[key];
             const isUploading = uploading === key;
             return (
               <div key={key} className="flex items-center justify-between gap-3 border-b border-border py-2.5 last:border-0">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${url ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+                  <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded ${url ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
                     <FileText className="h-3.5 w-3.5" />
                   </div>
                   <div className="min-w-0">

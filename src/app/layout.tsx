@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Andika is drawn for new readers; its name is Swahili for "write".
+const andika = localFont({
+  variable: "--font-andika",
+  src: [
+    { path: "./fonts/andika-latin-400-normal.woff2", weight: "400" },
+    { path: "./fonts/andika-latin-700-normal.woff2", weight: "700" },
+  ],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const hanken = localFont({
+  variable: "--font-hanken",
+  src: "./fonts/hanken-grotesk-latin-wght-normal.woff2",
+  weight: "100 900",
 });
 
 export const metadata: Metadata = {
@@ -27,7 +32,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full`}
+      className={`${andika.variable} ${hanken.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="h-full flex antialiased">

@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Search,
   UserPlus,
@@ -60,12 +59,13 @@ type SortKey = "firstName" | "institution" | "totalScore" | "appliedDate" | "sta
 
 interface Props {
   initialApplicants: Applicant[];
+  initialStatus?: ApplicantStatus | "all";
 }
 
-export default function ApplicantsClient({ initialApplicants }: Props) {
+export default function ApplicantsClient({ initialApplicants, initialStatus = "all" }: Props) {
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ApplicantStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<ApplicantStatus | "all">(initialStatus);
   const [academicFilter, setAcademicFilter] = useState<AcademicMerit | "all">("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "totalScore",
@@ -162,9 +162,9 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
   return (
     <main className="flex-1 p-6 lg:p-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Applicants</h1>
+          <h1 className="text-3xl font-bold">Applicants</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             {filtered.length} of {applicants.length} applicants
           </p>
@@ -172,13 +172,13 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
         <div className="flex flex-wrap items-center justify-end gap-2">
           {applicants.length > 0 && (
             <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearAllOpen(true); }}>
-              <Trash2 className="h-4 w-4" /> Clear Applicants
+              <Trash2 className="h-4 w-4" /> Clear applicants
             </Button>
           )}
           <Button asChild>
             <Link href="/applicants/new" className="flex items-center gap-1.5">
               <UserPlus className="w-4 h-4" />
-              New Applicant
+              New applicant
             </Link>
           </Button>
         </div>
@@ -186,10 +186,8 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
       {clearNotice && <p role="status" className="text-sm text-muted-foreground">{clearNotice}</p>}
 
       {/* Filters */}
-      <motion.div
+      <div
         className="flex flex-wrap gap-3"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
       >
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -201,11 +199,11 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
           />
         </div>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as ApplicantStatus | "all")}>
-          <SelectTrigger className="w-[150px]">
+          <SelectTrigger aria-label="Filter by status" className="w-[150px]">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="pending">Pending</SelectItem>
             <SelectItem value="reviewed">Reviewed</SelectItem>
             <SelectItem value="selected">Selected</SelectItem>
@@ -213,45 +211,77 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
           </SelectContent>
         </Select>
         <Select value={academicFilter} onValueChange={(v) => setAcademicFilter(v as AcademicMerit | "all")}>
-          <SelectTrigger className="w-[200px]">
-            <SelectValue placeholder="CBC Level" />
+          <SelectTrigger aria-label="Filter by CBC level" className="w-[200px]">
+            <SelectValue placeholder="CBC level" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All CBC Levels</SelectItem>
+            <SelectItem value="all">All CBC levels</SelectItem>
             <SelectItem value="ee">Exceeds Expectation</SelectItem>
             <SelectItem value="me">Meets Expectation</SelectItem>
             <SelectItem value="ae">Approaches Expectation</SelectItem>
             <SelectItem value="be">Below Expectation</SelectItem>
           </SelectContent>
         </Select>
-      </motion.div>
+      </div>
 
       {/* Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { delay: 0.1 } }}
-        className="overflow-x-auto border-y border-border"
+      <div
+        className="overflow-x-auto border-b border-border"
       >
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/30">
+            <TableRow className="bg-transparent">
               <TableHead className="w-10">#</TableHead>
-              <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("firstName")}>
-                Applicant <SortIcon col="firstName" />
+              <TableHead
+                aria-sort={sort.key === "firstName" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("firstName")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Applicant <SortIcon col="firstName" />
+                </button>
               </TableHead>
-              <TableHead className="cursor-pointer select-none hidden md:table-cell" onClick={() => toggleSort("institution")}>
-                School <SortIcon col="institution" />
+              <TableHead
+                className="hidden md:table-cell"
+                aria-sort={sort.key === "institution" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("institution")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  School <SortIcon col="institution" />
+                </button>
               </TableHead>
-              <TableHead className="hidden lg:table-cell">Child Status</TableHead>
-              <TableHead className="hidden lg:table-cell">CBC Level</TableHead>
-              <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("totalScore")}>
-                Score <SortIcon col="totalScore" />
+              <TableHead className="hidden lg:table-cell">Child status</TableHead>
+              <TableHead className="hidden lg:table-cell">CBC level</TableHead>
+              <TableHead
+                aria-sort={sort.key === "totalScore" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("totalScore")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Score <SortIcon col="totalScore" />
+                </button>
               </TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="cursor-pointer select-none hidden xl:table-cell" onClick={() => toggleSort("appliedDate")}>
-                Applied <SortIcon col="appliedDate" />
+              <TableHead
+                className="hidden xl:table-cell"
+                aria-sort={sort.key === "appliedDate" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("appliedDate")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Applied <SortIcon col="appliedDate" />
+                </button>
               </TableHead>
-              <TableHead className="w-10" />
+              <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -267,7 +297,7 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
                 return (
                   <TableRow
                     key={app.id}
-                    className="group cursor-pointer hover:bg-muted/30"
+                    className="group cursor-pointer hover:bg-muted"
                     tabIndex={0}
                     onClick={(event) => {
                       if ((event.target as HTMLElement).closest("a,button")) return;
@@ -281,7 +311,7 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
                       }
                     }}
                   >
-                    <TableCell className="text-muted-foreground text-xs font-mono">
+                    <TableCell className="text-muted-foreground text-xs tabular-nums">
                       {i + 1}
                     </TableCell>
                     <TableCell>
@@ -309,26 +339,26 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
                       <p className="text-xs text-muted-foreground">Grade {app.yearOfStudy}</p>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-secondary border border-border text-secondary-foreground">
+                      <span className="text-sm">
                         {CHILD_STATUS_LABELS[app.childStatus] ?? app.childStatus}
                       </span>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-secondary border border-border text-secondary-foreground font-medium uppercase">
+                      <span className="text-sm">
                         {app.academicMerit?.toUpperCase() ?? "—"}
                       </span>
                     </TableCell>
                     <TableCell>
                       <span className={`text-sm font-bold ${getScoreColor(app.totalScore)}`}>
-                        {app.totalScore.toFixed(1)}
+                        {app.totalScore > 0 ? app.totalScore.toFixed(1) : <span className="font-normal text-muted-foreground">Not scored</span>}
                       </span>
                     </TableCell>
                     <TableCell>
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${status.className}`}>
+                      <span className={`px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${status.className}`}>
                         {status.label}
                       </span>
                     </TableCell>
-                    <TableCell className="hidden xl:table-cell text-xs text-muted-foreground">
+                    <TableCell className="hidden whitespace-nowrap xl:table-cell text-xs text-muted-foreground">
                       {formatDate(app.appliedDate)}
                     </TableCell>
                     <TableCell>
@@ -336,8 +366,8 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="opacity-0 group-hover:opacity-100 h-7 w-7"
+                            size="icon" aria-label="More actions"
+                            className="h-8 w-8 text-muted-foreground"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </Button>
@@ -369,7 +399,7 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
             )}
           </TableBody>
         </Table>
-      </motion.div>
+      </div>
 
       <Sheet open={!!detailTarget} onOpenChange={(open) => { if (!open) setDetailTarget(null); }}>
         <SheetContent>
@@ -390,14 +420,14 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${getStatusConfig(detailTarget.status).className}`}>
+                <span className={`rounded px-2.5 py-1 text-xs font-medium ${getStatusConfig(detailTarget.status).className}`}>
                   {getStatusConfig(detailTarget.status).label}
                 </span>
-                <span className="rounded-full border border-border bg-secondary px-2.5 py-1 text-xs text-secondary-foreground">
-                  Score {detailTarget.totalScore.toFixed(1)}
+                <span className="rounded bg-muted px-2.5 py-1 text-xs text-secondary-foreground">
+                  {detailTarget.totalScore > 0 ? `Score ${detailTarget.totalScore.toFixed(1)}` : "Not scored"}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-4 border-y border-border py-4 text-sm">
+              <div className="grid grid-cols-2 gap-4 border-b border-border py-4 text-sm">
                 <div><p className="text-xs text-muted-foreground">School</p><p className="mt-1 font-medium">{detailTarget.institution}</p></div>
                 <div><p className="text-xs text-muted-foreground">Program</p><p className="mt-1 font-medium">{detailTarget.program}</p></div>
                 <div><p className="text-xs text-muted-foreground">Year of study</p><p className="mt-1 font-medium">{detailTarget.yearOfStudy}</p></div>
@@ -447,7 +477,7 @@ export default function ApplicantsClient({ initialApplicants }: Props) {
       <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setDeleteError(null); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Applicant</DialogTitle>
+            <DialogTitle>Delete applicant</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to delete{" "}

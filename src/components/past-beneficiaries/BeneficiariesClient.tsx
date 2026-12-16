@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Search,
   UserPlus,
@@ -48,9 +47,9 @@ import { deletePastBeneficiary } from "@/lib/actions";
 import type { PastBeneficiary, BeneficiaryStatus } from "@/types";
 
 const STATUS_CONFIG: Record<BeneficiaryStatus, { label: string; className: string }> = {
-  university: { label: "University", className: "bg-muted text-muted-foreground border border-border" },
-  career:     { label: "Career",     className: "bg-muted text-muted-foreground border border-border" },
-  other:      { label: "Other",      className: "bg-muted text-muted-foreground border border-border" },
+  university: { label: "University", className: "bg-muted text-muted-foreground" },
+  career:     { label: "Career",     className: "bg-muted text-muted-foreground" },
+  other:      { label: "Other",      className: "bg-muted text-muted-foreground" },
 };
 
 type SortKey = "firstName" | "highSchool" | "yearGraduated" | "currentStatus";
@@ -131,25 +130,23 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
   return (
     <main className="flex-1 p-6 lg:p-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Past Beneficiaries</h1>
+          <h1 className="text-3xl font-bold">Past beneficiaries</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {filtered.length} of {beneficiaries.length} — scholarship graduates in university or career
+            {filtered.length} of {beneficiaries.length} scholarship graduates, in university or work
           </p>
         </div>
         <Button asChild>
           <Link href="/past-beneficiaries/new" className="flex items-center gap-1.5">
-            <UserPlus className="w-4 h-4" /> Add Beneficiary
+            <UserPlus className="w-4 h-4" /> Add beneficiary
           </Link>
         </Button>
       </div>
 
       {/* Filters */}
-      <motion.div
+      <div
         className="flex flex-wrap gap-3"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
       >
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -164,54 +161,67 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
           value={statusFilter}
           onValueChange={(v) => setStatusFilter(v as BeneficiaryStatus | "all")}
         >
-          <SelectTrigger className="w-[150px]">
+          <SelectTrigger aria-label="Filter by status" className="w-[150px]">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="university">University</SelectItem>
             <SelectItem value="career">Career</SelectItem>
             <SelectItem value="other">Other</SelectItem>
           </SelectContent>
         </Select>
-      </motion.div>
+      </div>
 
       {/* Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { delay: 0.1 } }}
-        className="overflow-x-auto border-y border-border"
+      <div
+        className="overflow-x-auto border-b border-border"
       >
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/30">
-              <TableHead className="w-10">#</TableHead>
+            <TableRow className="bg-transparent">
               <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("firstName")}
+                aria-sort={sort.key === "firstName" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                Name <SortIcon col="firstName" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("firstName")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Name <SortIcon col="firstName" />
+                </button>
               </TableHead>
               <TableHead
-                className="cursor-pointer select-none hidden md:table-cell"
-                onClick={() => toggleSort("highSchool")}
+                className="hidden md:table-cell"
+                aria-sort={sort.key === "highSchool" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                High School <SortIcon col="highSchool" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("highSchool")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  High school <SortIcon col="highSchool" />
+                </button>
               </TableHead>
               <TableHead className="hidden lg:table-cell">Institution</TableHead>
               <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("currentStatus")}
+                aria-sort={sort.key === "currentStatus" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                Status <SortIcon col="currentStatus" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("currentStatus")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Status <SortIcon col="currentStatus" />
+                </button>
               </TableHead>
-              <TableHead className="w-10" />
+              <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
                   No records found.{" "}
                   <Link href="/past-beneficiaries/new" className="text-primary underline">
                     Add the first one.
@@ -219,13 +229,10 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              filtered.map((b, i) => {
+              filtered.map((b) => {
                 const cfg = STATUS_CONFIG[b.currentStatus] ?? STATUS_CONFIG.other;
                 return (
                   <TableRow key={b.id} className="group">
-                    <TableCell className="text-muted-foreground text-xs font-mono">
-                      {i + 1}
-                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <ApplicantAvatar
@@ -261,9 +268,9 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
                     </TableCell>
                     <TableCell>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${cfg.className}`}
+                        className={`px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${cfg.className}`}
                       >
-                        {b.sourceScholarId ? "Scholar Alumni" : cfg.label}
+                        {b.sourceScholarId ? "Scholar alumni" : cfg.label}
                       </span>
                     </TableCell>
                     <TableCell>
@@ -271,8 +278,8 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="opacity-0 group-hover:opacity-100 h-7 w-7"
+                            size="icon" aria-label="More actions"
+                            className="h-8 w-8 text-muted-foreground"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </Button>
@@ -310,7 +317,7 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
             )}
           </TableBody>
         </Table>
-      </motion.div>
+      </div>
 
       {/* Delete Confirmation Dialog */}
       <Dialog
@@ -324,7 +331,7 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove Beneficiary</DialogTitle>
+            <DialogTitle>Remove beneficiary</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to remove{" "}

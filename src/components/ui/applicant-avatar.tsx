@@ -19,7 +19,7 @@ export function ApplicantAvatar({
   return (
     <div
       style={{ width: size, height: size, minWidth: size }}
-      className={`relative rounded-full overflow-hidden bg-primary/10 flex items-center justify-center shrink-0 ${className ?? ""}`}
+      className={`relative rounded-md overflow-hidden bg-sky-soft flex items-center justify-center shrink-0 ${className ?? ""}`}
     >
       {photoUrl ? (
         <Image
@@ -27,12 +27,12 @@ export function ApplicantAvatar({
           alt={`${firstName} ${lastName}`}
           fill
           unoptimized
-          className="object-cover"
+          className="object-cover object-top"
           sizes={`${size}px`}
         />
       ) : (
         <span
-          className="text-primary font-semibold select-none"
+          className="text-foreground font-semibold select-none"
           style={{ fontSize: Math.round(size * 0.32) }}
         >
           {getInitials(firstName, lastName)}

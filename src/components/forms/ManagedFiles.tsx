@@ -74,14 +74,13 @@ export default function ManagedFiles({ folder, initialFiles, search = "" }: Prop
 
   return (
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <FileText className="h-4 w-4" /> Files
+      <CardHeader>
+        <CardTitle className="flex items-baseline gap-2">Files
           <span className="ml-auto text-xs font-normal">{visibleFiles.length}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {error && <p className="rounded-sm bg-destructive/10 px-3 py-1.5 text-xs text-destructive">{error}</p>}
+        {error && <p className="rounded-sm bg-brick-soft px-3 py-1.5 text-xs text-destructive">{error}</p>}
         <div className="flex flex-wrap gap-2">
           <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="File name" className="h-9 min-w-40 flex-1" />
           <input ref={fileInputRef} type="file" className="hidden" onChange={(event) => {

@@ -67,7 +67,7 @@ export default function ScholarProgramActions({ scholar, compact = false }: Prop
           <DialogHeader><DialogTitle>{action.title}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             {pendingStatus === "archived"
-              ? `${scholar.firstName} ${scholar.lastName} will move to Past Beneficiaries with their documents and activity history.`
+              ? `${scholar.firstName} ${scholar.lastName} will move to Past beneficiaries with their documents and activity history.`
               : pendingStatus === "withdrawn"
                 ? `${scholar.firstName} ${scholar.lastName} will be marked as removed from the program. Their record and documents will be kept.`
                 : `${scholar.firstName} ${scholar.lastName} will return to the active Scholars list.`}

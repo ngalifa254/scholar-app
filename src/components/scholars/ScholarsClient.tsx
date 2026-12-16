@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Search,
   UserPlus,
@@ -53,11 +52,11 @@ import { updateScholarProgramStatus } from "@/lib/actions";
 import type { Scholar, ScholarStatus } from "@/types";
 
 const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }> = {
-  active:    { label: "Active",    className: "bg-primary/10 text-primary border border-primary/20" },
-  completed: { label: "Graduated", className: "bg-muted text-muted-foreground border border-border" },
-  deferred:  { label: "On hold",   className: "bg-amber-50 text-amber-800 border border-amber-200" },
-  archived:  { label: "Archived",  className: "bg-muted text-muted-foreground border border-border" },
-  withdrawn: { label: "Removed",   className: "bg-rose-50 text-rose-800 border border-rose-200" },
+  active:    { label: "Active",    className: "bg-leaf-soft text-primary" },
+  completed: { label: "Graduated", className: "bg-muted text-muted-foreground" },
+  deferred:  { label: "On hold",   className: "bg-marigold text-foreground" },
+  archived:  { label: "Archived",  className: "bg-muted text-muted-foreground" },
+  withdrawn: { label: "Removed",   className: "bg-brick-soft text-destructive" },
 };
 
 type SortKey = "firstName" | "school" | "yearJoined" | "status";
@@ -164,25 +163,23 @@ export default function ScholarsClient({ initialScholars }: Props) {
   return (
     <main className="flex-1 p-6 lg:p-8 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Scholars</h1>
+          <h1 className="text-3xl font-bold">Scholars</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {filtered.length} of {scholars.length} — current beneficiaries (Grades 10–12)
+            {filtered.length} of {scholars.length} scholars in Grades 10 to 12
           </p>
         </div>
         <Button asChild>
           <Link href="/scholars/new" className="flex items-center gap-1.5">
-            <UserPlus className="w-4 h-4" /> Add Scholar
+            <UserPlus className="w-4 h-4" /> Add scholar
           </Link>
         </Button>
       </div>
 
       {/* Filters */}
-      <motion.div
+      <div
         className="flex flex-wrap gap-3"
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
       >
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -194,11 +191,11 @@ export default function ScholarsClient({ initialScholars }: Props) {
           />
         </div>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as ScholarStatus | "all")}>
-          <SelectTrigger className="w-[150px]">
+          <SelectTrigger aria-label="Filter by status" className="w-[150px]">
             <SelectValue placeholder="Status" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Statuses</SelectItem>
+            <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="deferred">Deferred</SelectItem>
@@ -207,59 +204,78 @@ export default function ScholarsClient({ initialScholars }: Props) {
           </SelectContent>
         </Select>
         <Select value={gradeFilter} onValueChange={setGradeFilter}>
-          <SelectTrigger className="w-[130px]">
+          <SelectTrigger aria-label="Filter by grade" className="w-[130px]">
             <SelectValue placeholder="Grade" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Grades</SelectItem>
+            <SelectItem value="all">All grades</SelectItem>
             <SelectItem value="10">Grade 10</SelectItem>
             <SelectItem value="11">Grade 11</SelectItem>
             <SelectItem value="12">Grade 12</SelectItem>
           </SelectContent>
         </Select>
-      </motion.div>
+      </div>
 
       {/* Table */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { delay: 0.1 } }}
-        className="overflow-x-auto border-y border-border"
+      <div
+        className="overflow-x-auto border-b border-border"
       >
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/30">
-              <TableHead className="w-10">#</TableHead>
+            <TableRow className="bg-transparent">
               <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("firstName")}
+                aria-sort={sort.key === "firstName" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                Scholar <SortIcon col="firstName" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("firstName")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Scholar <SortIcon col="firstName" />
+                </button>
               </TableHead>
               <TableHead
-                className="cursor-pointer select-none hidden md:table-cell"
-                onClick={() => toggleSort("school")}
+                className="hidden md:table-cell"
+                aria-sort={sort.key === "school" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                School <SortIcon col="school" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("school")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  School <SortIcon col="school" />
+                </button>
               </TableHead>
               <TableHead
-                className="cursor-pointer select-none hidden lg:table-cell"
-                onClick={() => toggleSort("yearJoined")}
+                className="hidden lg:table-cell"
+                aria-sort={sort.key === "yearJoined" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                Year Joined <SortIcon col="yearJoined" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("yearJoined")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Year joined <SortIcon col="yearJoined" />
+                </button>
               </TableHead>
               <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("status")}
+                aria-sort={sort.key === "status" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
-                Status <SortIcon col="status" />
+                <button
+                  type="button"
+                  onClick={() => toggleSort("status")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Status <SortIcon col="status" />
+                </button>
               </TableHead>
-              <TableHead className="w-10" />
+              <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
                   No scholars found.{" "}
                   <Link href="/scholars/new" className="text-primary underline">
                     Add the first one.
@@ -267,12 +283,12 @@ export default function ScholarsClient({ initialScholars }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              filtered.map((scholar, i) => {
+              filtered.map((scholar) => {
                 const cfg = STATUS_CONFIG[scholar.status] ?? STATUS_CONFIG.active;
                 return (
                   <TableRow
                     key={scholar.id}
-                    className="group cursor-pointer hover:bg-muted/30"
+                    className="group cursor-pointer hover:bg-muted"
                     tabIndex={0}
                     onClick={(event) => {
                       if ((event.target as HTMLElement).closest("a,button")) return;
@@ -286,9 +302,6 @@ export default function ScholarsClient({ initialScholars }: Props) {
                       }
                     }}
                   >
-                    <TableCell className="text-muted-foreground text-xs font-mono">
-                      {i + 1}
-                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <ApplicantAvatar
@@ -312,7 +325,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      <p className="text-sm truncate max-w-[180px]">{scholar.school}</p>
+                      <p className="text-sm truncate max-w-[180px]">{scholar.school || "School not recorded"}</p>
                       <p className="text-xs text-muted-foreground">Grade {scholar.grade}</p>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">
@@ -320,7 +333,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
                     </TableCell>
                     <TableCell>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${cfg.className}`}
+                        className={`px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap ${cfg.className}`}
                       >
                         {cfg.label}
                       </span>
@@ -330,8 +343,8 @@ export default function ScholarsClient({ initialScholars }: Props) {
                         <DropdownMenuTrigger asChild>
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="opacity-0 group-hover:opacity-100 h-7 w-7"
+                            size="icon" aria-label="More actions"
+                            className="h-8 w-8 text-muted-foreground"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </Button>
@@ -361,7 +374,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
                           ) : (
                             <>
                               <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "archived" }); }}>
-                                <Archive className="mr-2 h-4 w-4" /> Archive to Past Beneficiaries
+                                <Archive className="mr-2 h-4 w-4" /> Archive to Past beneficiaries
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "withdrawn" }); }}>
                                 <UserRoundX className="mr-2 h-4 w-4" /> Remove from program
@@ -384,7 +397,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
             )}
           </TableBody>
         </Table>
-      </motion.div>
+      </div>
 
       <Sheet open={!!detailTarget} onOpenChange={(open) => { if (!open) setDetailTarget(null); }}>
         <SheetContent>
@@ -404,10 +417,10 @@ export default function ScholarsClient({ initialScholars }: Props) {
                   <SheetDescription className="truncate">{detailTarget.school}</SheetDescription>
                 </div>
               </div>
-              <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_CONFIG[detailTarget.status]?.className ?? STATUS_CONFIG.active.className}`}>
+              <span className={`inline-flex rounded px-2.5 py-1 text-xs font-medium ${STATUS_CONFIG[detailTarget.status]?.className ?? STATUS_CONFIG.active.className}`}>
                 {STATUS_CONFIG[detailTarget.status]?.label ?? STATUS_CONFIG.active.label}
               </span>
-              <div className="grid grid-cols-2 gap-4 border-y border-border py-4 text-sm">
+              <div className="grid grid-cols-2 gap-4 border-b border-border py-4 text-sm">
                 <div><p className="text-xs text-muted-foreground">Grade</p><p className="mt-1 font-medium">{detailTarget.grade}</p></div>
                 <div><p className="text-xs text-muted-foreground">Year joined</p><p className="mt-1 font-medium">{detailTarget.yearJoined || "—"}</p></div>
                 <div><p className="text-xs text-muted-foreground">Location</p><p className="mt-1 font-medium">{detailTarget.location || "—"}</p></div>
@@ -433,12 +446,12 @@ export default function ScholarsClient({ initialScholars }: Props) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {statusTarget?.status === "archived" ? "Archive to Past Beneficiaries" : statusTarget?.status === "withdrawn" ? "Remove from program" : "Restore to active"}
+              {statusTarget?.status === "archived" ? "Archive to Past beneficiaries" : statusTarget?.status === "withdrawn" ? "Remove from program" : "Restore to active"}
             </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             {statusTarget?.status === "archived"
-              ? `${statusTarget.scholar.firstName} ${statusTarget.scholar.lastName} will move to Past Beneficiaries with their profile, documents, and activity history.`
+              ? `${statusTarget.scholar.firstName} ${statusTarget.scholar.lastName} will move to Past beneficiaries with their profile, documents, and activity history.`
               : statusTarget?.status === "withdrawn"
                 ? `${statusTarget.scholar.firstName} ${statusTarget.scholar.lastName} will be marked as removed from the program. Their profile and documents will be kept.`
                 : `${statusTarget?.scholar.firstName} ${statusTarget?.scholar.lastName} will return to the active Scholars list.`}
@@ -447,7 +460,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
           <div className="mt-2 flex justify-end gap-2">
             <Button variant="outline" disabled={updatingStatus} onClick={() => setStatusTarget(null)}>Cancel</Button>
             <Button variant={statusTarget?.status === "withdrawn" ? "destructive" : "default"} disabled={updatingStatus} onClick={handleProgramStatusChange}>
-              {updatingStatus ? "Saving…" : statusTarget?.status === "archived" ? "Move to Past Beneficiaries" : statusTarget?.status === "withdrawn" ? "Remove from program" : "Restore"}
+              {updatingStatus ? "Saving…" : statusTarget?.status === "archived" ? "Move to Past beneficiaries" : statusTarget?.status === "withdrawn" ? "Remove from program" : "Restore"}
             </Button>
           </div>
         </DialogContent>
@@ -465,7 +478,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove Scholar</DialogTitle>
+            <DialogTitle>Remove scholar</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to remove{" "}

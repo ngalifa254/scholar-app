@@ -3,16 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Pencil,
   Mail,
   MapPin,
-  BookOpen,
   Calendar,
   GraduationCap,
-  Users,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,7 +45,7 @@ const STATUS_ACTIONS: Record<
   { label: string; value: ApplicantStatus; variant: "default" | "destructive" | "outline" }[]
 > = {
   pending: [
-    { label: "Mark Reviewed", value: "reviewed", variant: "outline" },
+    { label: "Mark reviewed", value: "reviewed", variant: "outline" },
     { label: "Select", value: "selected", variant: "default" },
     { label: "Reject", value: "rejected", variant: "destructive" },
   ],
@@ -60,7 +57,7 @@ const STATUS_ACTIONS: Record<
     { label: "Reject", value: "rejected", variant: "destructive" },
   ],
   rejected: [
-    { label: "Restore to Pending", value: "pending", variant: "outline" },
+    { label: "Restore to pending", value: "pending", variant: "outline" },
   ],
 };
 
@@ -100,12 +97,12 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
 
   const scoreDimensions = [
     {
-      label: "Child Status",
+      label: "Child status",
       weight: "40%",
       score: CHILD_STATUS_SCORES[app.childStatus] ?? 0,
     },
     {
-      label: "Academic Merit (CBC)",
+      label: "Academic merit (CBC)",
       weight: "30%",
       score: ACADEMIC_SCORES[app.academicMerit] ?? 0,
     },
@@ -115,7 +112,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
       score: CHARACTER_SCORES[app.characterLeadership] ?? 0,
     },
     {
-      label: "Hardship Indicators",
+      label: "Hardship indicators",
       weight: "10%",
       score: hardshipScore,
     },
@@ -128,7 +125,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
         <Button variant="ghost" size="sm" asChild>
           <Link href="/applicants" className="flex items-center gap-1.5 text-muted-foreground">
             <ArrowLeft className="w-4 h-4" />
-            All Applicants
+            All applicants
           </Link>
         </Button>
         <Button asChild>
@@ -140,31 +137,31 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
       </div>
 
       {/* Hero Card */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+      <div>
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-0">
             <div className="flex flex-col sm:flex-row gap-5 items-start">
               <ApplicantAvatar
                 firstName={app.firstName}
                 lastName={app.lastName}
                 photoUrl={app.profilePhotoUrl}
-                size={64}
+                size={112}
               />
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-3 mb-1">
-                  <h1 className="text-xl font-semibold">
+                  <h1 className="text-3xl font-bold">
                     {app.firstName} {app.lastName}
                   </h1>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusConfig(currentStatus).className}`}>
+                  <span className={`px-2.5 py-0.5 rounded text-xs font-medium ${getStatusConfig(currentStatus).className}`}>
                     {getStatusConfig(currentStatus).label}
                   </span>
                   {app.rank && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="px-2.5 py-0.5 rounded text-xs font-medium bg-marigold text-foreground">
                       Rank #{app.rank}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 mb-2">
+                <div className="flex flex-wrap items-center gap-2 my-3">
                   {STATUS_ACTIONS[currentStatus].map((action) => (
                     <Button
                       key={action.value}
@@ -172,23 +169,22 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                       size="sm"
                       disabled={updating}
                       onClick={() => handleStatusChange(action.value)}
-                      className="h-6 px-3 text-xs"
+                      className="h-8 px-3 text-sm"
                     >
                       {action.label}
                     </Button>
                   ))}
                   {currentStatus === "selected" && (
-                    <Button size="sm" disabled={addingToScholars || updating} onClick={handleAddToScholars} className="h-7 gap-1.5 px-3 text-xs">
+                    <Button size="sm" disabled={addingToScholars || updating} onClick={handleAddToScholars} className="h-8 gap-1.5 px-3 text-sm">
                       {addingToScholars ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GraduationCap className="h-3.5 w-3.5" />}
-                      {addingToScholars ? "Adding…" : "Add to Scholars"}
+                      {addingToScholars ? "Adding…" : "Add to scholars"}
                     </Button>
                   )}
                   {updating && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
                 </div>
                 {conversionError && <p className="mb-2 text-xs text-destructive">{conversionError}</p>}
                 <p className="text-sm text-muted-foreground">
-                  {app.institution} · Grade {app.yearOfStudy}
-                  {app.location ? ` · ${app.location}` : ""}
+                  {[app.institution, `Grade ${app.yearOfStudy}`, app.location].filter(Boolean).join(", ")}
                 </p>
                 <div className="flex flex-wrap gap-4 mt-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
@@ -207,50 +203,44 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   </span>
                 </div>
               </div>
-              <div className="text-center shrink-0">
-                <div className={`text-3xl font-bold ${getScoreColor(app.totalScore)}`}>
-                  {app.totalScore.toFixed(0)}
+              <div className="shrink-0 sm:text-right">
+                <div className={`font-heading text-5xl font-bold leading-none ${getScoreColor(app.totalScore)}`}>
+                  {app.totalScore > 0 ? app.totalScore.toFixed(0) : "–"}
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">Total Score</p>
-                <p className="text-xs font-medium mt-1 uppercase tracking-wide text-muted-foreground">
-                  {app.academicMerit?.toUpperCase() ?? "—"}
-                </p>
+                <p className="text-xs text-muted-foreground mt-1.5">{app.totalScore > 0 ? "Total score out of 100" : "Not scored yet"}</p>
               </div>
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {/* Tabs */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { delay: 0.1 } }}
+      <div
       >
         <Tabs defaultValue="overview">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="scores">Score Breakdown</TabsTrigger>
+            <TabsTrigger value="scores">Score breakdown</TabsTrigger>
             {app.notes && <TabsTrigger value="notes">Notes</TabsTrigger>}
             <TabsTrigger value="documents">Documents</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-6">
               {/* Academic */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                    <GraduationCap className="w-4 h-4" /> Academic
+                <CardHeader>
+                  <CardTitle>Academic
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">CBC Level</span>
-                    <span className="font-semibold text-foreground uppercase">{app.academicMerit?.toUpperCase() ?? "—"}</span>
+                    <span className="text-muted-foreground">CBC level</span>
+                    <span className="font-semibold text-foreground">{app.academicMerit?.toUpperCase() ?? "—"}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Performance</span>
-                    <span className="font-semibold text-right max-w-[150px] text-xs">{ACADEMIC_LABELS[app.academicMerit] ?? "—"}</span>
+                    <span className="font-semibold text-right">{ACADEMIC_LABELS[app.academicMerit] ?? "—"}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Character</span>
@@ -258,22 +248,21 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Programme</span>
-                    <span className="font-semibold text-right max-w-[150px] truncate">{app.program || "—"}</span>
+                    <span className="font-semibold text-right">{app.program || "—"}</span>
                   </div>
                 </CardContent>
               </Card>
 
               {/* Family */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                    <Users className="w-4 h-4" /> Family
+                <CardHeader>
+                  <CardTitle>Family
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Child Status</span>
-                    <span className="font-semibold text-right max-w-[150px] text-xs leading-tight">{CHILD_STATUS_LABELS[app.childStatus] ?? "—"}</span>
+                    <span className="text-muted-foreground">Child status</span>
+                    <span className="font-semibold text-right">{CHILD_STATUS_LABELS[app.childStatus] ?? "—"}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Guardian</span>
@@ -284,7 +273,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                     <span className="font-semibold">{app.guardianContact || "—"}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Date of Birth</span>
+                    <span className="text-muted-foreground">Date of birth</span>
                     <span className="font-semibold">{app.dateOfBirth ? formatDate(app.dateOfBirth) : "—"}</span>
                   </div>
                 </CardContent>
@@ -292,24 +281,23 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
 
               {/* Hardship */}
               <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                    <BookOpen className="w-4 h-4" /> Hardship
+                <CardHeader>
+                  <CardTitle>Hardship
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap gap-1.5">
                     {app.hardshipChronicallyIll && (
-                      <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">Ill family member</span>
+                      <span className="text-xs bg-muted text-foreground px-2 py-0.5 rounded">Ill family member</span>
                     )}
                     {app.hardshipDistanceToSchool && (
-                      <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">Far from school</span>
+                      <span className="text-xs bg-muted text-foreground px-2 py-0.5 rounded">Far from school</span>
                     )}
                     {app.hardshipHeavyChores && (
-                      <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">Heavy chores</span>
+                      <span className="text-xs bg-muted text-foreground px-2 py-0.5 rounded">Heavy chores</span>
                     )}
                     {app.hardshipNoCleanWater && (
-                      <span className="text-xs bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">No water/power</span>
+                      <span className="text-xs bg-muted text-foreground px-2 py-0.5 rounded">No water/power</span>
                     )}
                     {hardshipCount === 0 && (
                       <span className="text-xs text-muted-foreground">None recorded</span>
@@ -320,7 +308,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                     <span className="font-semibold">{hardshipCount} / 4</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Hardship Score</span>
+                    <span className="text-muted-foreground">Hardship score</span>
                     <span className={`font-semibold ${getScoreColor(hardshipScore)}`}>{hardshipScore}/100</span>
                   </div>
                 </CardContent>
@@ -331,7 +319,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
           <TabsContent value="scores" className="mt-4">
             <Card>
               <CardHeader>
-                <CardTitle>Score Breakdown</CardTitle>
+                <CardTitle>Score breakdown</CardTitle>
                 <p className="text-sm text-muted-foreground">
                   Weighted composite total:{" "}
                   <span className={`font-bold ${getScoreColor(app.totalScore)}`}>
@@ -360,7 +348,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                 ))}
                 <Separator />
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold">Weighted Total</span>
+                  <span className="text-sm font-semibold">Weighted total</span>
                   <span className={`text-lg font-bold ${getScoreColor(app.totalScore)}`}>
                     {app.totalScore.toFixed(0)}
                   </span>
@@ -386,7 +374,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
             <DocumentsTab applicant={app} />
           </TabsContent>
         </Tabs>
-      </motion.div>
+      </div>
     </main>
   );
 }

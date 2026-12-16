@@ -2,34 +2,27 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Pencil,
-  MapPin,
-  Users,
-  Calendar,
-  GraduationCap,
   Upload,
-  FileText,
   Loader2,
   ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
+import { ProfileBand } from "@/components/ui/profile-band";
 import ScholarDocuments from "@/components/scholars/ScholarDocuments";
 import ScholarProgramActions from "@/components/scholars/ScholarProgramActions";
-import { formatDate } from "@/lib/utils";
 import { uploadScholarReportCard } from "@/lib/actions";
 import type { Scholar, ScholarStatus } from "@/types";
 
 const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }> = {
-  active:    { label: "Active",    className: "bg-primary/10 text-primary border border-primary/20" },
-  completed: { label: "Graduated", className: "bg-muted text-muted-foreground border border-border" },
-  deferred:  { label: "On hold",  className: "bg-amber-50 text-amber-800 border border-amber-200" },
-  archived:  { label: "Archived", className: "bg-muted text-muted-foreground border border-border" },
-  withdrawn: { label: "Removed from program", className: "bg-rose-50 text-rose-800 border border-rose-200" },
+  active:    { label: "Active",    className: "bg-leaf-soft text-primary" },
+  completed: { label: "Graduated", className: "bg-muted text-muted-foreground" },
+  deferred:  { label: "On hold",  className: "bg-marigold text-foreground" },
+  archived:  { label: "Archived", className: "bg-muted text-muted-foreground" },
+  withdrawn: { label: "Removed from program", className: "bg-brick-soft text-destructive" },
 };
 
 interface Props { scholar: Scholar }
@@ -75,7 +68,7 @@ export default function ScholarDetailClient({ scholar }: Props) {
   }
 
   return (
-    <main className="flex-1 p-6 lg:p-8 space-y-6 max-w-3xl">
+    <main className="flex-1 p-6 lg:p-8 space-y-6 max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" asChild>
           <Link href="/scholars" className="flex items-center gap-1.5 text-muted-foreground">
@@ -92,72 +85,39 @@ export default function ScholarDetailClient({ scholar }: Props) {
         </div>
       </div>
 
-      {/* Hero */}
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row gap-5 items-start">
-              <ApplicantAvatar
-                firstName={scholar.firstName}
-                lastName={scholar.lastName}
-                photoUrl={scholar.profilePhotoUrl}
-                size={112}
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-3 mb-1">
-                  <h1 className="text-xl font-semibold">{scholar.firstName} {scholar.lastName}</h1>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${cfg.className}`}>
-                    {cfg.label}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary text-secondary-foreground border border-border">
-                    Grade {scholar.grade}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">{scholar.school}</p>
-                <div className="flex flex-wrap gap-4 mt-3 text-xs text-muted-foreground">
-                  {scholar.location && (
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-3.5 h-3.5" /> {scholar.location}
-                    </span>
-                  )}
-                  {scholar.yearJoined > 0 && (
-                    <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" /> Joined {scholar.yearJoined}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1">
-                    <GraduationCap className="w-3.5 h-3.5" /> Added {formatDate(scholar.createdAt)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </motion.div>
+      <ProfileBand
+        firstName={scholar.firstName}
+        lastName={scholar.lastName}
+        photoUrl={scholar.profilePhotoUrl}
+        subtitle={scholar.school || "School not recorded"}
+        status={cfg}
+        details={[
+          `Grade ${scholar.grade}`,
+          scholar.location,
+          scholar.yearJoined > 0 ? `Joined ${scholar.yearJoined}` : "",
+        ].filter(Boolean)}
+      />
 
       {/* Info cards */}
-      <motion.div
-        className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { delay: 0.1 } }}
+      <div
+        className="grid grid-cols-1 gap-x-12 gap-y-6 sm:grid-cols-2"
       >
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <GraduationCap className="w-4 h-4" /> School
+          <CardHeader>
+            <CardTitle>School
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">School</span>
-              <span className="font-semibold text-right max-w-[160px] truncate">{scholar.school}</span>
+              <span className="font-semibold text-right">{scholar.school || "Not recorded"}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Grade</span>
               <span className="font-semibold">Grade {scholar.grade}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Year Joined</span>
+              <span className="text-muted-foreground">Year joined</span>
               <span className="font-semibold">{scholar.yearJoined > 0 ? scholar.yearJoined : "—"}</span>
             </div>
             <div className="flex justify-between">
@@ -168,9 +128,8 @@ export default function ScholarDetailClient({ scholar }: Props) {
         </Card>
 
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <Users className="w-4 h-4" /> Guardian
+          <CardHeader>
+            <CardTitle>Guardian
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -184,24 +143,21 @@ export default function ScholarDetailClient({ scholar }: Props) {
             </div>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       <ScholarDocuments scholar={scholar} />
 
-      {/* Report Cards */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0, transition: { delay: 0.18 } }}
+      {/* Report cards */}
+      <div
       >
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              <FileText className="w-4 h-4" /> Report Cards
+          <CardHeader>
+            <CardTitle>Report cards
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {uploadError && (
-              <p className="text-xs text-destructive bg-destructive/10 px-3 py-1.5 rounded-md">
+              <p className="text-xs text-destructive bg-brick-soft px-3 py-1.5 rounded-md">
                 {uploadError}
               </p>
             )}
@@ -212,7 +168,7 @@ export default function ScholarDetailClient({ scholar }: Props) {
               return (
                 <div key={term} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                   <div className="flex items-center gap-2.5">
-                    <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${url ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
+                    <div className={`w-7 h-7 rounded flex items-center justify-center text-xs font-bold shrink-0 ${url ? "bg-leaf-soft text-primary" : "bg-muted text-muted-foreground"}`}>
                       {term}
                     </div>
                     <div>
@@ -261,19 +217,19 @@ export default function ScholarDetailClient({ scholar }: Props) {
             </p>
           </CardContent>
         </Card>
-      </motion.div>
+      </div>
 
       {scholar.notes && (
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: 0.26 } }}>
+        <div>
           <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Notes</CardTitle>
+            <CardHeader>
+              <CardTitle>Notes</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-sm leading-relaxed whitespace-pre-wrap">{scholar.notes}</p>
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
       )}
     </main>
   );
