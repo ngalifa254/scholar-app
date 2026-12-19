@@ -1,10 +1,14 @@
 # Desktop builds
 
 The Electron app is a hardened browser window that opens the hosted Student
-Center. The URL is set by `defaultUrl` in `main.cjs` and can be overridden with
-`SCHOLAR_APP_URL`; it currently still points at the old deployment and will be
-changed to the Firebase App Hosting URL. All server credentials stay on the
-server — the desktop package contains only the window shell.
+Center on Firebase App Hosting:
+
+`https://student-center--wahome-foundation.europe-west4.hosted.app`
+
+The URL is set by `defaultUrl` in `main.cjs` and can be overridden with
+`SCHOLAR_APP_URL`. The window refuses to navigate anywhere outside that origin.
+All server credentials stay on the server — the desktop package contains only
+the window shell.
 
 `electron/` is a pnpm workspace package, so one `pnpm install` at the repository
 root installs both the web app and the desktop dependencies.

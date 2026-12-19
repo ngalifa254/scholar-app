@@ -58,8 +58,13 @@ requires a staff session.
   (because `pnpm-lock.yaml` is committed) and runs the default `next build`.
 - The **Electron desktop shell** (`electron/`) is only a hardened browser window
   that loads the hosted site — same server, same login. It ships no Firebase
-  credentials. Installers are built with electron-builder and by the
-  `Desktop builds` GitHub Actions workflow (Windows `.exe`, macOS `.dmg`).
+  credentials. `defaultUrl` in `electron/main.cjs` points at
+  `https://student-center--wahome-foundation.europe-west4.hosted.app`,
+  overridable with `SCHOLAR_APP_URL`; the window refuses to navigate off that
+  origin. Installers are built with electron-builder and by the
+  `Desktop builds` GitHub Actions workflow (Windows `.exe`, macOS `.dmg`),
+  which runs on a pushed `desktop-v*` tag. Keep the desktop version in
+  `electron/package.json` in step with that tag.
 
 ## Access control
 

@@ -1,6 +1,6 @@
 {
   "name": "wahome-foundation-student-center-desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Desktop window for the Wahome Foundation Student Center.",
   "author": "Wahome Foundation",
   "main": "main.cjs",

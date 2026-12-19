@@ -7,7 +7,7 @@ app.setPath(
   path.join(app.getPath("appData"), "WahomeFoundation", "StudentCenter")
 );
 
-const defaultUrl = "https://scholar-app-delta.vercel.app";
+const defaultUrl = "https://student-center--wahome-foundation.europe-west4.hosted.app";
 const startUrl = process.env.SCHOLAR_APP_URL || defaultUrl;
 const parsedStartUrl = new URL(startUrl);
 
