@@ -56,7 +56,18 @@ requires a staff session.
   Cloud Secret Manager secrets (`firebase apphosting:secrets:set`).
 - Pushing to `main` deploys automatically. App Hosting installs with pnpm
   (because `pnpm-lock.yaml` is committed) and runs the default `next build`.
-- The **Electron desktop shell** (`electron/`) is only a hardened browser window
+- **Staff install Student Center from the browser.** Chrome/Edge "Install as
+  app" is the recommended way to use it: `src/app/manifest.ts` (served at
+  `/manifest.webmanifest`) supplies the name, `standalone` display and the
+  icons in `public/icon-*.png`, with `src/app/favicon.ico` and
+  `src/app/apple-icon.png` for the tab and for Macs and iPhones. These assets
+  are excluded from the `src/proxy.ts` matcher so the browser can fetch them
+  before anyone signs in; everything else still needs a session. There is no
+  service worker, so the installed app has no offline mode.
+- The **Electron desktop shell** (`electron/`) is **on hold**. Windows Smart App
+  Control blocks the unsigned installers, and signing certificates are not set
+  up, so use the browser install instead. The build still works and the tags
+  still produce installers; it is only unsigned. It is a hardened browser window
   that loads the hosted site — same server, same login. It ships no Firebase
   credentials. `defaultUrl` in `electron/main.cjs` points at
   `https://student-center--wahome-foundation.europe-west4.hosted.app`,

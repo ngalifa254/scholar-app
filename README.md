@@ -45,10 +45,26 @@ Hosted on **Firebase App Hosting** in the `wahome-foundation` Firebase project.
 Pushing to `main` builds and deploys automatically: App Hosting installs with
 pnpm, runs `next build`, and serves the Next.js server.
 
-`apphosting.yaml` holds the runtime config and the environment. Public Firebase
-web config and the staff-email fallback allowlist are plain values there;
-`FIREBASE_SERVICE_ACCOUNT_JSON` is a reference to a Cloud Secret Manager secret
-set with `firebase apphosting:secrets:set`. Secret values never go in that file.
+`apphosting.yaml` holds the runtime config and the environment. Only the public
+Firebase web config is a plain value there; `FIREBASE_SERVICE_ACCOUNT_JSON` and
+`FIREBASE_STAFF_EMAILS` are references to Cloud Secret Manager secrets set with
+`firebase apphosting:secrets:set`. Secret values never go in that file.
+
+## How staff use it
+
+Install it from the browser. Open the site in Chrome or Edge and choose
+**Install as app** (the install icon in the address bar, or the ⋯ menu →
+Apps/Cast, save and share → Install). It opens in its own window with the
+Wahome icon and no browser chrome, and it stays signed in. This is the
+recommended way to use Student Center.
+
+It is a normal website in an app window, not an offline app: it needs a
+connection, and there is no service worker.
+
+The Electron desktop installers are **on hold**. Windows Smart App Control
+blocks them because they are unsigned, and signing certificates are not set up
+yet. The build and its GitHub Actions workflow still work if you need them —
+see [electron/README.md](electron/README.md) — but prefer the browser install.
 
 ## More
 

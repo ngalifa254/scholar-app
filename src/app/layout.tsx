@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   title: "Student Center",
   description:
     "Student Center scholarship evaluation platform — manage applications, score candidates objectively, and select the most deserving Grade 9 students.",
+};
+
+// Tints the browser/OS chrome around the installed app window.
+export const viewport: Viewport = {
+  themeColor: "#17523A",
 };
 
 export default function RootLayout({
