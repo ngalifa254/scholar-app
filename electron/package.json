@@ -1,6 +1,6 @@
 {
   "name": "wahome-foundation-student-center-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Desktop window for the Wahome Foundation Student Center.",
   "author": "Wahome Foundation",
   "main": "main.cjs",
@@ -20,7 +20,10 @@
     "files": [
       "main.cjs",
       "package.json",
-      "assets/wahome.ico"
+      "assets/**/*",
+      "!node_modules",
+      "!node_modules/**/*",
+      "!**/node_modules/**/*"
     ],
     "directories": {
       "output": "../release"
@@ -34,13 +37,16 @@
             "universal"
           ]
         }
-      ]
+      ],
+      "icon": "assets/icon.png"
     },
     "win": {
       "icon": "assets/wahome.ico",
       "target": [
         "nsis"
       ]
-    }
+    },
+    "npmRebuild": false,
+    "buildDependenciesFromSource": false
   }
 }
