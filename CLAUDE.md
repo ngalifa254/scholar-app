@@ -1,42 +1,137 @@
-# Student Center - Project Rules
+# Student Center — Project Rules
 
-## Tech Stack
-- Next.js 14+ (App Router)
-- TypeScript
-- Tailwind CSS
-- NextAuth (Staff Authentication)
-- Deployment: Vercel (scholars.wahomefoundation.com)
+Student Center is the Wahome Foundation's internal scholarship tool: a staff-only
+web app for tracking scholarship applicants, current scholars and past
+beneficiaries. There is no public-facing area. Every page except `/login`
+requires a staff session.
 
-## Project Context
-Student Center is the Wahome Foundation's scholarship platform. It consists of:
-1. **Public Pages:** An "Our Scholars" showcase matching the main site branding (www.wahomefoundation.com).
-2. **Staff Dashboard:** Login-protected interface to upload a Grade 9 applicant CSV, score them on four criteria, generate AI narrative reviews, and export results.
+## Tech stack
 
-## Scoring Criteria (Four Fields - Max 100 pts)
-- **Child Status** (Max 35 pts)
-  - Total Orphan (35 pts)
-  - Partial Orphan – Guardian Not Working (30 pts)
-  - Both Parents Present, None Working (25 pts)
-  - Partial Orphan – Guardian Working (20 pts)
-  - Both Parents, One Working (12 pts)
-  - Both Parents, Both Working (5 pts)
-- **Hardships Faced** (Max 25 pts, cumulative)
-  - Chronically Ill Family Member (+8 pts)
-  - Severe Distance to School (>5km walking) (+6 pts)
-  - Heavy Household Chores / Labor (+6 pts)
-  - Lack of clean water and connection to the power grid (+5 pts)
-- **Academic Merit** (Max 20 pts)
-  - Excellent (20 pts)
-  - Good (15 pts)
-  - Average (10 pts)
-  - Below Average (5 pts)
-- **Character & Leadership** (Max 20 pts)
-  - High – Active leader/community involvement (20 pts)
-  - Moderate – Some involvement (13 pts)
-  - Low – Minimal involvement (6 pts)
+- Next.js 16 (App Router), React 19, TypeScript
+- Tailwind CSS 4, Radix UI primitives, lucide-react icons, framer-motion
+- Firebase Auth (email/password), Cloud Firestore and Cloud Storage
+- `jose` for the session cookie and for signing Google API requests
+- Firebase App Hosting for hosting; Electron + electron-builder for the desktop shell
+- pnpm as the only package manager
 
-## Important Commands
-- Run development server: `npm run dev`
-- Build project: `npm run build`
-- Type checking: `npx tsc --noEmit`
-- Linting: `npm run lint`
+## Architecture
+
+- **Server-only data access.** Firestore and Storage are reached only from
+  server code, through the hand-rolled REST client in `src/lib/firebase-rest.ts`
+  (service-account JWT → Google access token → Firestore/Storage/Identity
+  Toolkit REST). `src/lib/staff-firestore.ts` and `src/lib/staff-storage.ts`
+  wrap it and require a session first. The browser never holds Firebase
+  credentials beyond the public web config used to sign in.
+- **Sign-in.** `src/components/auth/LoginForm.tsx` signs in with the Firebase
+  Auth client (`src/lib/firebase-client.ts`) and posts the ID token to
+  `POST /api/auth/session`. That route verifies the token
+  (`src/lib/firebase-token.ts`), checks staff access, and sets a `jose`-signed
+  HS256 session cookie named `__session`. `DELETE /api/auth/session` clears it.
+- **Route protection.** `src/proxy.ts` (Next.js 16 proxy, formerly middleware)
+  redirects any request without a `__session` cookie to `/login?next=…`. It only
+  checks for the cookie's presence; the cookie is verified, and team membership
+  re-checked on every request, in `getStaffSession` in `src/lib/staff-auth.ts`.
+- **Mutations** are server actions in `src/lib/actions.ts` and
+  `src/lib/team-actions.ts`.
+- **Files** live in Cloud Storage under `applicant-photos/{photos,docs,reports}/`
+  and are served only through the authenticated `GET /api/files` route, which
+  restricts the path prefix and the returned content types.
+- **Firestore collections:** `applicants`, `scholars`, `past_beneficiaries`,
+  `form_templates`, `form_documents`, `settings` (single doc `1`), and the
+  shared `admins` collection.
+
+## Hosting and deployment
+
+- Hosted on **Firebase App Hosting**, Firebase project `wahome-foundation`.
+- `apphosting.yaml` holds the runtime config and the environment: the six public
+  `NEXT_PUBLIC_FIREBASE_*` values and `FIREBASE_STAFF_EMAILS` as plain values,
+  and `FIREBASE_SERVICE_ACCOUNT_JSON` as a reference to a Cloud Secret Manager
+  secret (`firebase apphosting:secrets:set`).
+- Pushing to `main` deploys automatically. App Hosting installs with pnpm
+  (because `pnpm-lock.yaml` is committed) and runs the default `next build`.
+- The **Electron desktop shell** (`electron/`) is only a hardened browser window
+  that loads the hosted site — same server, same login. It ships no Firebase
+  credentials. Installers are built with electron-builder and by the
+  `Desktop builds` GitHub Actions workflow (Windows `.exe`, macOS `.dmg`).
+
+## Access control
+
+- The shared Firestore **`admins`** collection is the main team list. It is
+  shared with the Wahome Foundation website's dashboard, so
+  `src/lib/team-rules.ts` must stay in step with the website's
+  `adminUserAccess.ts` and `adminTeam.ts`.
+- Roles are **`staff`** and **`superadmin`**. Only a superadmin can remove
+  another superadmin; the last superadmin cannot be removed; nobody can remove
+  their own account.
+- `FIREBASE_STAFF_EMAILS` is a comma-separated **fallback allowlist**: those
+  accounts may sign in without an `admins` record, but get role `staff` and
+  cannot manage the team.
+- `firestore.rules` and `storage.rules` **deny all direct browser access**
+  (`allow read, write: if false`). All access goes through the server.
+
+## App sections
+
+- **Dashboard** (`/`) — counts, recent activity, programme summary.
+- **Applicants** (`/applicants`) — list, detail, create, edit; scoring,
+  documents, photos, CSV export.
+- **Scholars** (`/scholars`) — list, detail, create, edit; documents and
+  programme actions.
+- **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit.
+- **Forms** (`/forms`) — form templates and managed files.
+- **Settings** (`/settings`) — four tabs: Programme, Scoring, **Team** (add and
+  remove `admins` members, change roles) and Export.
+
+## Scoring
+
+Implemented in `src/lib/scoring.ts`, with the weighted recompute in
+`recomputeAllScores` in `src/lib/actions.ts`.
+
+Each of four criteria is scored 0–100, then combined into a single
+`total_score` using percentage weights:
+
+- **Child status** — Double Orphan 100, Single Orphan 75, Child of Disabled
+  Parent 60, Raised by Guardian 50, Both Parents Present 30.
+- **Academic merit (CBC)** — Exceeds Expectation (EE) 100, Meets Expectation
+  (ME) 70, Approaches Expectation (AE) 45, Below Expectation (BE) 20.
+- **Character & leadership** — Excellent 100, Good 75, Average 50,
+  Below Average 25.
+- **Hardship indicators** — 25 points per hardship flag, capped at 100. The four
+  flags are chronically ill family member, distance to school, heavy household
+  chores, and no clean water.
+
+Default weights are **40 / 30 / 20 / 10** (child status / academic / character /
+hardship). They are stored in the `settings` document and are adjustable on the
+Settings → Scoring tab, where they must add up to 100%; changing them offers a
+recompute of every applicant's score. `computeScore` in `src/lib/scoring.ts`
+uses the 40/30/20/10 defaults.
+
+## Planned, not built
+
+These are not implemented — do not describe them as existing features:
+
+- CSV **import** of applicants (only CSV export exists)
+- AI narrative reviews
+- A public "Our Scholars" showcase page
+
+## Commands
+
+```bash
+pnpm dev                 # development server
+pnpm build               # production build (what App Hosting runs)
+pnpm lint                # eslint
+npx tsc --noEmit         # type check
+pnpm desktop             # run the Electron shell
+pnpm desktop:win         # build the Windows installer
+pnpm desktop:mac         # build the macOS installer
+pnpm run migrate:supabase  # Supabase → Firebase import, dry run (--apply to write)
+```
+
+## Rules
+
+- Never expose a secret through a `NEXT_PUBLIC_*` variable.
+- Never put a secret value in `apphosting.yaml`; reference a Secret Manager
+  secret by name.
+- Never access Firestore or Cloud Storage from browser code. Add a server action
+  or an API route instead.
+- Never weaken `firestore.rules` or `storage.rules`; they must stay deny-all.
+- Never ship Firebase server credentials in a desktop build.
