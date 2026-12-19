@@ -67,3 +67,14 @@ env:
     secret: FIREBASE_SERVICE_ACCOUNT_JSON
     availability:
       - RUNTIME
+
+  # Build-tool flag, not app config. electron/ is a pnpm workspace package, so
+  # the root `pnpm install` App Hosting runs would otherwise run Electron's
+  # postinstall and download its ~110 MB binary on every deploy. The Next.js
+  # app never imports Electron, so the binary is pure waste here. BUILD only:
+  # App Hosting env applies to its own build and runtime, never to GitHub
+  # Actions or a local shell, so desktop installer builds are unaffected.
+  - variable: ELECTRON_SKIP_BINARY_DOWNLOAD
+    value: "1"
+    availability:
+      - BUILD
