@@ -71,6 +71,7 @@ async function getGoogleAccessToken(): Promise<string> {
       scope: [
         "https://www.googleapis.com/auth/datastore",
         "https://www.googleapis.com/auth/devstorage.read_write",
+        "https://www.googleapis.com/auth/identitytoolkit",
       ].join(" "),
     })
       .setProtectedHeader({ alg: "RS256", typ: "JWT" })
@@ -116,6 +117,7 @@ function encodeValue(value: unknown): FirestoreValue {
   if (typeof value === "number") {
     return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   }
+  if (value instanceof Date) return { timestampValue: value.toISOString() };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(encodeValue) } };
   if (typeof value === "object") return { mapValue: { fields: encodeFields(value as Record<string, unknown>) } };
   throw new Error(`Unsupported Firestore value: ${typeof value}`);
@@ -150,6 +152,12 @@ function decodeFields(fields: FirestoreFields = {}): FirestoreDocumentData {
   return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodeValue(value)])) as FirestoreDocumentData;
 }
 
+export class GoogleApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(`Google API request failed (${status}): ${message}`);
+  }
+}
+
 async function googleRequest(url: string, init: RequestInit = {}) {
   const accessToken = await getGoogleAccessToken();
   const response = await fetch(url, {
@@ -165,7 +173,7 @@ async function googleRequest(url: string, init: RequestInit = {}) {
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: { message?: unknown } } | null;
     const message = typeof body?.error?.message === "string" ? body.error.message : response.statusText;
-    throw new Error(`Google API request failed (${response.status}): ${message}`);
+    throw new GoogleApiError(response.status, message);
   }
 
   return response;
@@ -220,6 +228,13 @@ function makeDocumentReference(collection: string, id: string) {
       const mask = options?.merge ? fieldMaskQuery(Object.keys(data)) : "";
       const suffix = mask ? `?${mask}` : "";
       await googleRequest(`${name}${suffix}`, { method: "PATCH", body: JSON.stringify(encoded) });
+    },
+    /** Like set, but fails if the document already exists. */
+    create: async (data: Record<string, unknown>) => {
+      await googleRequest(`${name}?currentDocument.exists=false`, {
+        method: "PATCH",
+        body: JSON.stringify({ fields: encodeFields(data) }),
+      });
     },
     update: async (data: Record<string, unknown>) => {
       const mask = fieldMaskQuery(Object.keys(data));
@@ -282,6 +297,97 @@ export async function getStaffFirestore() {
       };
     },
   };
+}
+
+/**
+ * Reads a small collection in a transaction and deletes the document whose id
+ * `choose` returns, or nothing when it returns null.
+ */
+export async function runFirestoreTransaction(
+  collection: string,
+  choose: (docs: Array<ReturnType<typeof makeDocumentSnapshot>>) => string | null
+) {
+  const root = firestoreRoot();
+  const begin = await googleRequest(`${root}:beginTransaction`, {
+    method: "POST",
+    body: JSON.stringify({ options: { readWrite: {} } }),
+  });
+  const { transaction } = await begin.json() as { transaction: string };
+  let committed = false;
+  try {
+    const docs: Array<ReturnType<typeof makeDocumentSnapshot>> = [];
+    let pageToken: string | undefined;
+    do {
+      const query = new URLSearchParams({ pageSize: "300", transaction });
+      if (pageToken) query.set("pageToken", pageToken);
+      const response = await googleRequest(`${root}/${encodeDocumentPath(collection)}?${query}`, { method: "GET" });
+      const result = await response.json() as { documents?: FirestoreDocument[]; nextPageToken?: string };
+      for (const document of result.documents ?? []) {
+        docs.push(makeDocumentSnapshot(document, decodeURIComponent(document.name.split("/").at(-1) ?? "")));
+      }
+      pageToken = result.nextPageToken;
+    } while (pageToken);
+
+    const id = choose(docs);
+    if (id === null) return;
+    const { project_id: projectId } = getServiceAccount();
+    await googleRequest(`${root}:commit`, {
+      method: "POST",
+      body: JSON.stringify({
+        transaction,
+        writes: [{ delete: `projects/${projectId}/databases/(default)/documents/${collection}/${id}` }],
+      }),
+    });
+    committed = true;
+  } finally {
+    if (!committed) {
+      await googleRequest(`${root}:rollback`, { method: "POST", body: JSON.stringify({ transaction }) }).catch(() => undefined);
+    }
+  }
+}
+
+function authAccountsUrl(suffix = "") {
+  const { project_id: projectId } = getServiceAccount();
+  return `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts${suffix}`;
+}
+
+export async function findAuthUserByEmail(email: string) {
+  const response = await googleRequest(authAccountsUrl(":lookup"), {
+    method: "POST",
+    body: JSON.stringify({ email: [email] }),
+  });
+  const result = await response.json() as { users?: Array<{ localId: string; emailVerified?: boolean }> };
+  const user = result.users?.[0];
+  return user ? { uid: user.localId, emailVerified: user.emailVerified === true } : null;
+}
+
+/** Looks up sign-in emails by uid, for records that do not store one. */
+export async function getAuthEmails(uids: string[]) {
+  const emails = new Map<string, string>();
+  for (let start = 0; start < uids.length; start += 100) {
+    const response = await googleRequest(authAccountsUrl(":lookup"), {
+      method: "POST",
+      body: JSON.stringify({ localId: uids.slice(start, start + 100) }),
+    });
+    const result = await response.json() as { users?: Array<{ localId: string; email?: string }> };
+    for (const user of result.users ?? []) if (user.email) emails.set(user.localId, user.email);
+  }
+  return emails;
+}
+
+/** Creates a sign-in account without a password. Returns its uid. */
+export async function createAuthUser(user: { email: string; displayName: string }) {
+  const response = await googleRequest(authAccountsUrl(), {
+    method: "POST",
+    body: JSON.stringify({ ...user, emailVerified: false, disabled: false }),
+  });
+  const result = await response.json() as { localId?: unknown };
+  if (typeof result.localId !== "string" || !result.localId) throw new Error("Firebase did not return a user id.");
+  return result.localId;
+}
+
+export async function deleteAuthUser(uid: string) {
+  await googleRequest(authAccountsUrl(":delete"), { method: "POST", body: JSON.stringify({ localId: uid }) });
 }
 
 export async function uploadStaffObject(path: string, data: Uint8Array, contentType: string) {

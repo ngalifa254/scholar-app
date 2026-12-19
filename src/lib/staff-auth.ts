@@ -1,8 +1,11 @@
 import "server-only";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { jwtVerify, SignJWT } from "jose";
+import { getStaffFirestore } from "./firebase-rest";
+import { isStaffRole, type StaffRole } from "./team-rules";
 
 export const STAFF_SESSION_COOKIE = "__session";
 export const STAFF_SESSION_MAX_AGE_SECONDS = 5 * 24 * 60 * 60;
@@ -13,9 +16,13 @@ export type StaffSession = {
   auth_time: number;
   iat: number;
   exp: number;
+  role: StaffRole;
+  canManageTeam: boolean;
 };
 
-function allowedStaffEmails() {
+export type StaffAccess = Pick<StaffSession, "role" | "canManageTeam">;
+
+export function allowedStaffEmails() {
   return new Set(
     (process.env.FIREBASE_STAFF_EMAILS ?? "")
       .split(",")
@@ -27,6 +34,19 @@ function allowedStaffEmails() {
 export function isAllowedStaffEmail(email: string | undefined) {
   if (!email) return false;
   return allowedStaffEmails().has(email.toLowerCase());
+}
+
+/**
+ * Decides who may use the Student Center. The shared `admins` collection (also
+ * used by the website dashboard) comes first. FIREBASE_STAFF_EMAILS remains as
+ * a fallback for accounts not added to the team yet; those cannot manage users.
+ */
+export async function resolveStaffAccess(uid: string, email: string | undefined): Promise<StaffAccess | null> {
+  const db = await getStaffFirestore();
+  const record = await db.collection("admins").doc(uid).get();
+  const role = record.exists ? record.data().role : undefined;
+  if (isStaffRole(role)) return { role, canManageTeam: true };
+  return isAllowedStaffEmail(email) ? { role: "staff", canManageTeam: false } : null;
 }
 
 function sessionSigningKey() {
@@ -50,10 +70,12 @@ export async function createStaffSessionToken(claims: {
     .sign(sessionSigningKey());
 }
 
-export async function getStaffSession(): Promise<StaffSession | null> {
+// Cached per request, so one page load checks the team list once.
+export const getStaffSession = cache(async (): Promise<StaffSession | null> => {
   const token = (await cookies()).get(STAFF_SESSION_COOKIE)?.value;
   if (!token) return null;
 
+  let claims: Omit<StaffSession, keyof StaffAccess>;
   try {
     const { payload } = await jwtVerify(token, sessionSigningKey(), {
       algorithms: ["HS256"],
@@ -67,13 +89,12 @@ export async function getStaffSession(): Promise<StaffSession | null> {
       typeof payload.email !== "string" ||
       typeof payload.auth_time !== "number" ||
       typeof payload.iat !== "number" ||
-      typeof payload.exp !== "number" ||
-      !isAllowedStaffEmail(payload.email)
+      typeof payload.exp !== "number"
     ) {
       return null;
     }
 
-    return {
+    claims = {
       uid: payload.sub,
       email: payload.email,
       auth_time: payload.auth_time,
@@ -83,7 +104,11 @@ export async function getStaffSession(): Promise<StaffSession | null> {
   } catch {
     return null;
   }
-}
+
+  // Checked on every request so that removing someone ends their session.
+  const access = await resolveStaffAccess(claims.uid, claims.email);
+  return access ? { ...claims, ...access } : null;
+});
 
 export async function requireStaffSession(): Promise<StaffSession> {
   const session = await getStaffSession();

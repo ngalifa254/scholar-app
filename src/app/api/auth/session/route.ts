@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyFirebaseIdToken } from "@/lib/firebase-token";
 import {
   createStaffSessionToken,
-  isAllowedStaffEmail,
+  resolveStaffAccess,
   STAFF_SESSION_COOKIE,
   STAFF_SESSION_MAX_AGE_SECONDS,
 } from "@/lib/staff-auth";
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ code: "AUTHENTICATION_TOO_OLD", error: "Please sign in again." }, { status: 401 });
     }
     const email = typeof payload.email === "string" ? payload.email : undefined;
-    if (!email || !isAllowedStaffEmail(email)) {
+    if (!email || !(await resolveStaffAccess(uid, email))) {
       return NextResponse.json({
         code: "STAFF_ACCESS_DENIED",
         error: "This account is not authorized for Student Center.",

@@ -54,7 +54,7 @@ export default function BeneficiaryDetailClient({ beneficiary: b }: Props) {
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">School</span>
-              <span className="font-semibold text-right">{b.highSchool}</span>
+              <span className="font-semibold text-right">{b.highSchool || "—"}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Year graduated</span>

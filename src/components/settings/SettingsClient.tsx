@@ -4,8 +4,8 @@ import { useState } from "react";
 import {
   Calendar,
   BarChart3,
-  Building2,
   Download,
+  Users,
   Save,
   RefreshCw,
   CheckCircle2,
@@ -24,10 +24,13 @@ import {
   exportScholarsCSV,
   exportBeneficiariesCSV,
 } from "@/lib/actions";
+import TeamSettings from "@/components/settings/TeamSettings";
+import type { TeamOverview } from "@/lib/team";
 import type { AppSettings } from "@/types";
 
 interface Props {
   initialSettings: AppSettings;
+  team: TeamOverview;
 }
 
 function downloadCSV(csv: string, filename: string) {
@@ -42,7 +45,7 @@ function downloadCSV(csv: string, filename: string) {
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
-export default function SettingsClient({ initialSettings }: Props) {
+export default function SettingsClient({ initialSettings, team }: Props) {
   const [form, setForm] = useState<AppSettings>(initialSettings);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
@@ -129,7 +132,7 @@ export default function SettingsClient({ initialSettings }: Props) {
           <h1 className="text-3xl font-bold">Settings</h1>
         </div>
         <p className="text-sm text-muted-foreground">
-          Manage your programme configuration, scoring weights, and data.
+          Manage your programme configuration, scoring weights, team and data.
         </p>
       </div>
 
@@ -142,8 +145,8 @@ export default function SettingsClient({ initialSettings }: Props) {
             <TabsTrigger value="scoring" className="flex items-center gap-1.5">
               <BarChart3 className="w-3.5 h-3.5" /> Scoring
             </TabsTrigger>
-            <TabsTrigger value="organisation" className="flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5" /> Organisation
+            <TabsTrigger value="team" className="flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5" /> Team
             </TabsTrigger>
             <TabsTrigger value="export" className="flex items-center gap-1.5">
               <Download className="w-3.5 h-3.5" /> Export
@@ -269,54 +272,9 @@ export default function SettingsClient({ initialSettings }: Props) {
             </Card>
           </TabsContent>
 
-          {/* ── Organisation ── */}
-          <TabsContent value="organisation">
-            <Card>
-              <CardHeader>
-                <CardTitle>Organisation profile</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Foundation details used across the app and in exported reports.
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="organisation-name">Organisation name</Label>
-                    <Input id="organisation-name"
-                      value={form.orgName}
-                      onChange={(e) => set("orgName", e.target.value)}
-                      placeholder="Wahome Foundation"
-                    />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="tagline">Tagline</Label>
-                    <Input id="tagline"
-                      value={form.orgTagline}
-                      onChange={(e) => set("orgTagline", e.target.value)}
-                      placeholder="Inspire & Empower"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="contact-email">Contact email</Label>
-                    <Input id="contact-email"
-                      type="email"
-                      value={form.orgEmail}
-                      onChange={(e) => set("orgEmail", e.target.value)}
-                      placeholder="info@wahomefoundation.org"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="contact-phone">Contact phone</Label>
-                    <Input id="contact-phone"
-                      value={form.orgPhone}
-                      onChange={(e) => set("orgPhone", e.target.value)}
-                      placeholder="+254 700 000 000"
-                    />
-                  </div>
-                </div>
-                {SaveButton}
-              </CardContent>
-            </Card>
+          {/* ── Team ── */}
+          <TabsContent value="team">
+            <TeamSettings team={team} />
           </TabsContent>
 
           {/* ── Export ── */}
