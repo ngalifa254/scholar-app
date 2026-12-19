@@ -1,9 +1,10 @@
 # Firebase migration setup
 
-The website uses Firebase Admin from Next.js server code. Firestore and Storage are
-not accessed directly from the browser; `firestore.rules` and `storage.rules`
-deny direct client access. Server reads, writes, and file downloads require a
-valid Firebase session cookie and an email in `FIREBASE_STAFF_EMAILS`.
+The Student Center uses Firebase Admin from Next.js server code. Firestore and
+Storage are not accessed directly from the browser; the live project rules deny
+direct client access. Server reads, writes, and file downloads require a valid
+Firebase session cookie and either an `admins` record or an email in
+`FIREBASE_STAFF_EMAILS`.
 
 ## Firebase Console settings
 
@@ -13,7 +14,13 @@ In the Firebase project you selected:
 2. Enable Email/Password under Authentication sign-in providers.
 3. Add staff accounts in Authentication. The email addresses must also be listed
    in `FIREBASE_STAFF_EMAILS` in the server environment.
-4. Apply the deny-by-default rules in `firestore.rules` and `storage.rules`.
+4. Do **not** deploy security rules from this repository. The project is shared
+   with the Wahome Foundation website, rules are project-wide, and the website
+   owns the live rules; deploying from here would replace them for the whole
+   project and could break public registration. `firestore.rules.reference` and
+   `storage.rules.reference` record what the Student Center needs (no direct
+   browser access at all) so the website repository can confirm the live rules
+   already satisfy it.
 5. Create a server service account credential for the deployed Next.js app. Keep
    its JSON private and store it only as `FIREBASE_SERVICE_ACCOUNT_JSON` in the
    server environment. Never put it in a `NEXT_PUBLIC_` variable or a desktop build.

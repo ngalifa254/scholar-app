@@ -67,8 +67,10 @@ requires a staff session.
   accounts may sign in without an `admins` record, but get role `staff` and
   cannot manage the team. In production it lives in Cloud Secret Manager, not in
   `apphosting.yaml`.
-- `firestore.rules` and `storage.rules` **deny all direct browser access**
+- The live Firestore and Storage rules **deny all direct browser access**
   (`allow read, write: if false`). All access goes through the server.
+  `firestore.rules.reference` and `storage.rules.reference` are reference
+  copies only: see the deployment note below.
 
 ## App sections
 
@@ -135,5 +137,13 @@ pnpm run migrate:supabase  # Supabase → Firebase import, dry run (--apply to w
   count as private: never commit one to any tracked file.
 - Never access Firestore or Cloud Storage from browser code. Add a server action
   or an API route instead.
-- Never weaken `firestore.rules` or `storage.rules`; they must stay deny-all.
+- **Never deploy Firestore or Storage security rules from this repository.**
+  Rules are project-wide and the `wahome-foundation` project is shared with the
+  Wahome Foundation website, which owns and manages the live rules. Deploying
+  from here would replace the website's rules for the whole project and could
+  break public registration. Never run `firebase deploy --only firestore:rules`
+  or `--only storage` here, never add a `firebase.json` that points at the
+  reference files, and never rename them back to `firestore.rules` or
+  `storage.rules`. If the rules must change, change them in the website
+  repository.
 - Never ship Firebase server credentials in a desktop build.

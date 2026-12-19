@@ -1,0 +1,29 @@
+// REFERENCE COPY — DO NOT DEPLOY FROM THIS REPOSITORY.
+//
+// Firebase security rules are project-wide. The Firebase project
+// `wahome-foundation` is shared with the Wahome Foundation website, and the
+// website owns the live Firestore rules. Deploying this file would replace the
+// website's rules for the entire project and could break public registration.
+//
+// Rules are managed from the website repository. Change them there, never here.
+// This file is kept only to record what the Student Center requires: no direct
+// browser access to Firestore at all. The app reaches Firestore solely from
+// Next.js server code using a service account, so it needs no client read or
+// write access whatsoever, and nothing in the live rules has to grant it any.
+//
+// The file is named .reference so that `firebase init` and
+// `firebase deploy --only firestore:rules` cannot pick it up by default.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The Student Center accesses Firestore through authenticated Next.js
+    // server actions. Direct browser access is intentionally disabled;
+    // authorization is enforced by the server session, the shared `admins`
+    // collection and the staff-email allowlist.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
