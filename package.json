@@ -12,7 +12,6 @@
     "start": "next start",
     "lint": "eslint",
     "migrate:supabase": "tsx scripts/migrate-supabase-to-firebase.ts",
-    "seed": "tsx src/scripts/seed.ts",
     "desktop": "pnpm --filter wahome-foundation-student-center-desktop run desktop",
     "desktop:win": "pnpm --filter wahome-foundation-student-center-desktop run desktop:win",
     "desktop:mac": "pnpm --filter wahome-foundation-student-center-desktop run desktop:mac"
