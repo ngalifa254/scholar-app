@@ -27,6 +27,13 @@ requires a staff session.
   `POST /api/auth/session`. That route verifies the token
   (`src/lib/firebase-token.ts`), checks staff access, and sets a `jose`-signed
   HS256 session cookie named `__session`. `DELETE /api/auth/session` clears it.
+  Both methods first call `isAllowedOrigin` (`src/lib/request-origin.ts`), which
+  exact-matches the browser's `Origin` header against `ALLOWED_ORIGINS`. App
+  Hosting serves the app from Cloud Run, so `request.url` carries the internal
+  host and cannot be used for this; `ALLOWED_ORIGINS` names the public origins
+  instead, and `x-forwarded-host` is never trusted to decide it. With the
+  variable unset (local development) the route falls back to comparing the
+  request's own origin.
 - **Route protection.** `src/proxy.ts` (Next.js 16 proxy, formerly middleware)
   redirects any request without a `__session` cookie to `/login?next=…`. It only
   checks for the cookie's presence; the cookie is verified, and team membership

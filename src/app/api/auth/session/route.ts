@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyFirebaseIdToken } from "@/lib/firebase-token";
+import { isAllowedOrigin } from "@/lib/request-origin";
 import {
   createStaffSessionToken,
   resolveStaffAccess,
@@ -9,13 +10,9 @@ import {
 
 export const runtime = "nodejs";
 
-function isSameOrigin(request: NextRequest) {
-  return request.headers.get("origin") === new URL(request.url).origin;
-}
-
 export async function POST(request: NextRequest) {
   try {
-    if (!isSameOrigin(request)) {
+    if (!isAllowedOrigin(request)) {
       return NextResponse.json({ code: "INVALID_REQUEST_ORIGIN", error: "Invalid request origin." }, { status: 403 });
     }
 
@@ -52,15 +49,19 @@ export async function POST(request: NextRequest) {
     });
     return response;
   } catch (error) {
+    // Details stay in the server log; the browser gets nothing specific, since
+    // the cause can be a misconfigured service account or an upstream failure.
+    console.error("[api/auth/session] Could not create the staff session:", error);
     return NextResponse.json({
-      error: error instanceof Error ? error.message : String(error),
+      code: "SESSION_CREATE_FAILED",
+      error: "Could not complete sign-in. Please try again.",
     }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!isSameOrigin(request)) {
+    if (!isAllowedOrigin(request)) {
       return NextResponse.json({ code: "INVALID_REQUEST_ORIGIN", error: "Invalid request origin." }, { status: 403 });
     }
 
@@ -74,8 +75,10 @@ export async function DELETE(request: NextRequest) {
     });
     return response;
   } catch (error) {
+    console.error("[api/auth/session] Could not clear the staff session:", error);
     return NextResponse.json({
-      error: error instanceof Error ? error.message : String(error),
+      code: "SESSION_CLEAR_FAILED",
+      error: "Could not complete sign-out. Please try again.",
     }, { status: 500 });
   }
 }

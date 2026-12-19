@@ -68,6 +68,16 @@ env:
     availability:
       - RUNTIME
 
+  # Public origins allowed to send state-changing requests to /api/auth/session.
+  # Behind App Hosting the request reaches Cloud Run with an internal host, so
+  # the route cannot derive its own public origin and compares the browser Origin
+  # header against this list instead. Not a secret: it is the site's own address.
+  # Add any custom domain here as well, comma-separated, with no trailing slash.
+  - variable: ALLOWED_ORIGINS
+    value: https://student-center--wahome-foundation.europe-west4.hosted.app
+    availability:
+      - RUNTIME
+
   # Build-tool flag, not app config. electron/ is a pnpm workspace package, so
   # the root `pnpm install` App Hosting runs would otherwise run Electron's
   # postinstall and download its ~110 MB binary on every deploy. The Next.js
