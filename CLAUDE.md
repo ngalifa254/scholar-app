@@ -43,10 +43,10 @@ requires a staff session.
 ## Hosting and deployment
 
 - Hosted on **Firebase App Hosting**, Firebase project `wahome-foundation`.
-- `apphosting.yaml` holds the runtime config and the environment: the six public
-  `NEXT_PUBLIC_FIREBASE_*` values and `FIREBASE_STAFF_EMAILS` as plain values,
-  and `FIREBASE_SERVICE_ACCOUNT_JSON` as a reference to a Cloud Secret Manager
-  secret (`firebase apphosting:secrets:set`).
+- `apphosting.yaml` holds the runtime config and the environment. Only the six
+  public `NEXT_PUBLIC_FIREBASE_*` web config values are plain values there. Both
+  `FIREBASE_SERVICE_ACCOUNT_JSON` and `FIREBASE_STAFF_EMAILS` are references to
+  Cloud Secret Manager secrets (`firebase apphosting:secrets:set`).
 - Pushing to `main` deploys automatically. App Hosting installs with pnpm
   (because `pnpm-lock.yaml` is committed) and runs the default `next build`.
 - The **Electron desktop shell** (`electron/`) is only a hardened browser window
@@ -65,7 +65,8 @@ requires a staff session.
   their own account.
 - `FIREBASE_STAFF_EMAILS` is a comma-separated **fallback allowlist**: those
   accounts may sign in without an `admins` record, but get role `staff` and
-  cannot manage the team.
+  cannot manage the team. In production it lives in Cloud Secret Manager, not in
+  `apphosting.yaml`.
 - `firestore.rules` and `storage.rules` **deny all direct browser access**
   (`allow read, write: if false`). All access goes through the server.
 
@@ -130,7 +131,8 @@ pnpm run migrate:supabase  # Supabase → Firebase import, dry run (--apply to w
 
 - Never expose a secret through a `NEXT_PUBLIC_*` variable.
 - Never put a secret value in `apphosting.yaml`; reference a Secret Manager
-  secret by name.
+  secret by name. **This repository is public.** Real staff email addresses
+  count as private: never commit one to any tracked file.
 - Never access Firestore or Cloud Storage from browser code. Add a server action
   or an API route instead.
 - Never weaken `firestore.rules` or `storage.rules`; they must stay deny-all.

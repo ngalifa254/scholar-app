@@ -4,7 +4,8 @@
 # App Hosting installs with pnpm (pnpm-lock.yaml is committed), runs the
 # default `next build`, then serves the Next.js server from Cloud Run.
 # Secret values never appear in this file; they are referenced from Cloud
-# Secret Manager by name.
+# Secret Manager by name. The repository is public, so anything private --
+# including real staff email addresses -- is a secret reference, not a value.
 
 runConfig:
   # Small internal staff tool: scale to zero when idle, cap the ceiling low.
@@ -49,8 +50,10 @@ env:
       - BUILD
       - RUNTIME
 
-  # Fallback sign-in allowlist. The Firestore `admins` collection is the main
-  # team list; these emails may sign in without being in it. Server only.
+  # Fallback sign-in allowlist: a comma-separated list of staff sign-in emails.
+  # The Firestore `admins` collection is the main team list; these accounts may
+  # sign in without being in it. Held in Cloud Secret Manager, not here: this
+  # repository is public and the value is real staff email addresses. Server only.
   - variable: FIREBASE_STAFF_EMAILS
     secret: FIREBASE_STAFF_EMAILS
     availability:
