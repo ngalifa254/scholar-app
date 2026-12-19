@@ -20,7 +20,7 @@ const NAV_GROUPS = [
     { label: "Scholars", href: "/scholars", icon: GraduationCap },
     { label: "Past beneficiaries", href: "/past-beneficiaries", icon: Award },
   ],
-  [{ label: "Forms", href: "/forms", icon: FileText }],
+  [{ label: "Resources", href: "/resources", icon: FileText }],
 ];
 
 const ITEM_CLASS =

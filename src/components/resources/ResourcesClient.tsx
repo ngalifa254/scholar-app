@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
-import ManagedFiles from "@/components/forms/ManagedFiles";
+import ManagedFiles from "@/components/resources/ManagedFiles";
 import { deleteFormTemplate } from "@/lib/actions";
 import { formatDate } from "@/lib/utils";
 import type { FormTemplate, FormCategory, FormDocumentFolder, ManagedFormFile, Scholar, Applicant } from "@/types";
@@ -141,7 +141,7 @@ interface Props {
   initialFiles: ManagedFormFile[];
 }
 
-export default function FormsClient({ initialForms, scholars, applicants, initialFiles }: Props) {
+export default function ResourcesClient({ initialForms, scholars, applicants, initialFiles }: Props) {
   const [forms, setForms] = useState<FormTemplate[]>(initialForms);
   const [view, setView] = useState<FolderKey | "home">("home");
   const [submissionsTab, setSubmissionsTab] = useState<"scholars" | "applicants">("scholars");
@@ -172,7 +172,7 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
       <main className="flex-1 p-6 lg:p-8 space-y-6">
         <div>
           <div className="flex items-center gap-2 mb-0.5">
-            <h1 className="text-3xl font-bold">Forms</h1>
+            <h1 className="text-3xl font-bold">Resources</h1>
           </div>
           <p className="text-sm text-muted-foreground">
             Select a folder to view and manage documents.
@@ -235,7 +235,7 @@ export default function FormsClient({ initialForms, scholars, applicants, initia
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => setView("home")} className="text-muted-foreground">
-            <ArrowLeft className="w-4 h-4 mr-1" /> Forms
+            <ArrowLeft className="w-4 h-4 mr-1" /> Resources
           </Button>
           <span className="text-muted-foreground">/</span>
           <h1 className="text-2xl font-bold">{currentFolder?.label}</h1>

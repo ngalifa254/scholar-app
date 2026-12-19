@@ -103,7 +103,10 @@ requires a staff session.
 - **Scholars** (`/scholars`) — list, detail, create, edit; documents and
   programme actions.
 - **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit.
-- **Forms** (`/forms`) — form templates and managed files.
+- **Resources** (`/resources`) — document folders, form templates and managed
+  files. Renamed from Forms; `/forms` redirects to it. Only the user-facing
+  name and the code changed: the Firestore collections are still
+  `form_templates` and `form_documents`, and the Storage paths are unchanged.
 - **Settings** (`/settings`) — four tabs: Programme, Scoring, **Team** (add and
   remove `admins` members, change roles) and Export.
 

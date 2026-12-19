@@ -13,7 +13,7 @@ const MAX_WRITES_PER_BATCH = 500;
 /** Collections a bulk action may touch, and the pages to revalidate after. */
 const BULK_COLLECTIONS = {
   applicants: { collection: "applicants", paths: ["/applicants", "/"] },
-  scholars: { collection: "scholars", paths: ["/scholars", "/", "/forms"] },
+  scholars: { collection: "scholars", paths: ["/scholars", "/", "/resources"] },
   past_beneficiaries: { collection: "past_beneficiaries", paths: ["/past-beneficiaries"] },
 } as const;
 

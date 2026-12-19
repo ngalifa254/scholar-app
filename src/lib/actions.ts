@@ -200,13 +200,13 @@ export async function clearApplicants(): Promise<{ deletedCount?: number; fileDe
     }
   } catch (error) {
     revalidatePath("/applicants");
-    revalidatePath("/forms");
+    revalidatePath("/resources");
     revalidatePath("/");
     return { error: error instanceof Error ? error.message : "Could not clear all applicant records." };
   }
 
   revalidatePath("/applicants");
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   revalidatePath("/");
   return { deletedCount: applicantsSnapshot.docs.length, fileDeleteFailures };
 }
@@ -458,7 +458,7 @@ export async function updateScholarProgramStatus(
     revalidatePath("/past-beneficiaries");
     revalidatePath(`/past-beneficiaries/${beneficiaryRef.id}`);
     revalidatePath("/");
-    revalidatePath("/forms");
+    revalidatePath("/resources");
     return { beneficiaryId: beneficiaryRef.id };
   }
 
@@ -466,7 +466,7 @@ export async function updateScholarProgramStatus(
   revalidatePath("/scholars");
   revalidatePath(`/scholars/${id}`);
   revalidatePath("/");
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return {};
 }
 
@@ -485,7 +485,7 @@ export async function uploadScholarReportCard(
   await db.collection("scholars").doc(scholarId).update({ [col]: url });
 
   revalidatePath(`/scholars/${scholarId}`);
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return { url };
 }
 
@@ -515,7 +515,7 @@ export async function uploadScholarApplicationDocument(
   const url = privateFileUrl(path);
   await scholarRef.update({ [SCHOLAR_APPLICATION_DOC_COLUMNS[docType]]: url });
   revalidatePath(`/scholars/${scholarId}`);
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return { url };
 }
 
@@ -538,7 +538,7 @@ export async function addScholarOtherDocument(
   const existing = (snapshot.get("other_docs") as Array<{ name: string; url: string }> | null) ?? [];
   await scholarRef.update({ other_docs: [...existing, doc] });
   revalidatePath(`/scholars/${scholarId}`);
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return { doc };
 }
 
@@ -554,7 +554,7 @@ export async function removeScholarOtherDocument(
   const existing = (snapshot.get("other_docs") as Array<{ name: string; url: string }> | null) ?? [];
   await scholarRef.update({ other_docs: existing.filter((document) => document.url !== url) });
   revalidatePath(`/scholars/${scholarId}`);
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return {};
 }
 
@@ -648,7 +648,7 @@ export async function deleteFormTemplate(
   const db = await getStaffFirestore();
   await db.collection("form_templates").doc(id).delete();
 
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return {};
 }
 
@@ -687,7 +687,7 @@ export async function uploadManagedFormFile(
     created_at: createdAt,
     updated_at: createdAt,
   });
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return { file: { id: ref.id, folder, name: displayName, fileName: file.name, fileUrl, storagePath, createdAt } };
 }
 
@@ -702,7 +702,7 @@ export async function renameManagedFormFile(
   const snapshot = await ref.get();
   if (!snapshot.exists) return { error: "File not found." };
   await ref.update({ name: displayName, updated_at: new Date().toISOString() });
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return { name: displayName };
 }
 
@@ -714,7 +714,7 @@ export async function deleteManagedFormFile(id: string): Promise<{ error?: strin
   const storagePath = String(snapshot.get("storage_path") ?? "");
   if (storagePath) await deleteStaffFile(storagePath);
   await ref.delete();
-  revalidatePath("/forms");
+  revalidatePath("/resources");
   return {};
 }
 

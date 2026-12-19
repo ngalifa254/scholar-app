@@ -1,12 +1,6 @@
-import { getFormTemplates, getScholars, getApplicants, getManagedFormFiles } from "@/lib/db";
-import FormsClient from "@/components/forms/FormsClient";
+import { redirect } from "next/navigation";
 
-export default async function FormsPage() {
-  const [forms, scholars, applicants, files] = await Promise.all([
-    getFormTemplates(),
-    getScholars(),
-    getApplicants(),
-    getManagedFormFiles(),
-  ]);
-  return <FormsClient initialForms={forms} scholars={scholars} applicants={applicants} initialFiles={files} />;
+/** Forms was renamed to Resources. Kept so an old bookmark still works. */
+export default function FormsPage() {
+  redirect("/resources");
 }

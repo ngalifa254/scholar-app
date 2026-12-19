@@ -39,6 +39,22 @@ variable.
 | `pnpm desktop:win` / `pnpm desktop:mac` | Build the Windows / macOS installer |
 | `pnpm run migrate:supabase` | Supabase → Firebase import (dry run; `--apply` to write) |
 
+## What is in it
+
+| Section | Route | What it holds |
+| --- | --- | --- |
+| Dashboard | `/` | Counts, recent activity, programme summary |
+| Applicants | `/applicants` | List, detail, create, edit, scoring, documents, photos, CSV export, and the Programme & scoring panel |
+| Scholars | `/scholars` | List, detail, create, edit, documents, programme actions |
+| Past beneficiaries | `/past-beneficiaries` | List, detail, create, edit |
+| Resources | `/resources` | Document folders, form templates and managed files |
+| Team | `/team` | Add and remove people, change roles (superadmins and team managers only) |
+
+Resources was called Forms until recently; `/forms` still redirects to it. The
+Settings page is gone — `/settings` redirects to Applicants — and its tabs now
+live where the work happens: Programme and Scoring in a panel on Applicants,
+Team on its own page, and Export as a button in the header of each list.
+
 ## Deployment
 
 Hosted on **Firebase App Hosting** in the `wahome-foundation` Firebase project.
