@@ -59,7 +59,7 @@ export async function addTeamMember(input: {
       createdBy: session.uid,
       createdAt: new Date(),
     });
-    revalidatePath("/settings");
+    revalidatePath("/team");
     return { member: { id: uid, displayName, email, role }, needsPasswordEmail: !existing };
   } catch (cause) {
     if (createdUid) {
@@ -116,6 +116,6 @@ export async function removeTeamMember(targetUid: string): Promise<{ error?: str
   await deleteAuthUser(targetUid).catch((cause) => {
     console.error("Role removed but the sign-in account remains", targetUid, cause instanceof Error ? cause.message : "unknown error");
   });
-  revalidatePath("/settings");
+  revalidatePath("/team");
   return {};
 }

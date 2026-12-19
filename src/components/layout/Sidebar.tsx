@@ -2,15 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { motion, MotionConfig } from "framer-motion";
 import {
   Award,
   FileText,
   GraduationCap,
   LayoutDashboard,
-  LogOut,
-  Settings,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,10 +20,7 @@ const NAV_GROUPS = [
     { label: "Scholars", href: "/scholars", icon: GraduationCap },
     { label: "Past beneficiaries", href: "/past-beneficiaries", icon: Award },
   ],
-  [
-    { label: "Forms", href: "/forms", icon: FileText },
-    { label: "Settings", href: "/settings", icon: Settings },
-  ],
+  [{ label: "Forms", href: "/forms", icon: FileText }],
 ];
 
 const ITEM_CLASS =
@@ -33,17 +28,10 @@ const ITEM_CLASS =
 
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(href + "/");
-  }
-
-  async function handleSignOut() {
-    await fetch("/api/auth/session", { method: "DELETE" });
-    router.replace("/login");
-    router.refresh();
   }
 
   return (
@@ -108,20 +96,6 @@ export function Sidebar() {
             </ul>
           ))}
         </nav>
-
-        <button
-          type="button"
-          onClick={handleSignOut}
-          title="Sign out"
-          aria-label="Sign out"
-          className={cn(
-            ITEM_CLASS,
-            "shrink-0 cursor-pointer text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-foreground"
-          )}
-        >
-          <LogOut className="h-[18px] w-[18px] shrink-0" />
-          <span className="hidden lg:inline">Sign out</span>
-        </button>
       </aside>
     </MotionConfig>
   );

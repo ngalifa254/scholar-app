@@ -1,13 +1,11 @@
-import { getSettings } from "@/lib/db";
-import { getTeamOverview } from "@/lib/team";
-import SettingsClient from "@/components/settings/SettingsClient";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Settings — Student Center",
-  description: "Manage programme settings, scoring weights, team access, and data exports.",
-};
-
-export default async function SettingsPage() {
-  const [settings, team] = await Promise.all([getSettings(), getTeamOverview()]);
-  return <SettingsClient initialSettings={settings} team={team} />;
+/**
+ * The Settings page is gone. Its parts moved out: programme dates and scoring
+ * weights to the "Programme & scoring" panel on Applicants, team management to
+ * /team, and export to the header of each list. Kept as a redirect so an old
+ * bookmark still lands somewhere useful.
+ */
+export default function SettingsPage() {
+  redirect("/applicants");
 }

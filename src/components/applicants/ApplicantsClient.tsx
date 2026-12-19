@@ -53,6 +53,7 @@ import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { ToastViewport, useToasts } from "@/components/ui/toast";
 import { clearApplicants, deleteApplicant, exportApplicantsCSV } from "@/lib/actions";
 import { bulkDeleteApplicants, bulkUpdateApplicantStatus } from "@/lib/bulk-actions";
+import ProgrammeScoringSheet from "@/components/applicants/ProgrammeScoringSheet";
 import { useRowSelection } from "@/lib/use-row-selection";
 import { csvFilename, downloadCsv } from "@/lib/download-csv";
 import {
@@ -62,7 +63,7 @@ import {
 } from "@/lib/utils";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import { ACADEMIC_LABELS, CHILD_STATUS_LABELS } from "@/lib/scoring";
-import type { Applicant, ApplicantStatus, AcademicMerit } from "@/types";
+import type { Applicant, ApplicantStatus, AcademicMerit, AppSettings } from "@/types";
 
 type SortKey = "firstName" | "institution" | "totalScore" | "appliedDate" | "status";
 
@@ -78,12 +79,15 @@ interface Props {
   initialStatus?: ApplicantStatus | "all";
   /** Bulk delete is for superadmins only; the server action re-checks. */
   canBulkDelete?: boolean;
+  /** Programme dates and scoring weights, edited in the side panel. */
+  settings: AppSettings;
 }
 
 export default function ApplicantsClient({
   initialApplicants,
   initialStatus = "all",
   canBulkDelete = false,
+  settings,
 }: Props) {
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
   const [search, setSearch] = useState("");
@@ -104,6 +108,7 @@ export default function ApplicantsClient({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
+  const [exportingView, setExportingView] = useState(false);
   const { toasts, pushToast, dismissToast } = useToasts();
 
   const filtered = useMemo(() => {
@@ -171,6 +176,20 @@ export default function ApplicantsClient({
         previous && changed.has(previous.id) ? { ...previous, status } : previous
       );
       selection.clear();
+    }
+  }
+
+  /** Exports exactly the rows the filters currently leave on screen. */
+  async function handleExportView() {
+    if (filtered.length === 0) return;
+    setExportingView(true);
+    const result = await exportApplicantsCSV(filtered.map((applicant) => applicant.id));
+    setExportingView(false);
+    if (result.csv) {
+      downloadCsv(result.csv, csvFilename("applicants"));
+      pushToast(`Exported ${filtered.length} applicant${filtered.length === 1 ? "" : "s"}.`);
+    } else {
+      pushToast(result.error ?? "Could not build the export.", "error");
     }
   }
 
@@ -267,6 +286,21 @@ export default function ApplicantsClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <ProgrammeScoringSheet settings={settings} />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exportingView || filtered.length === 0}
+            onClick={handleExportView}
+            className="gap-1.5"
+          >
+            {exportingView ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download aria-hidden="true" className="h-4 w-4" />
+            )}
+            Export
+          </Button>
           {applicants.length > 0 && (
             <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearAllOpen(true); }}>
               <Trash2 className="h-4 w-4" /> Clear applicants

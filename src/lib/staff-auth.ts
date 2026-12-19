@@ -18,9 +18,11 @@ export type StaffSession = {
   exp: number;
   role: StaffRole;
   canManageTeam: boolean;
+  /** From the `admins` record. Empty for allowlist-only accounts. */
+  displayName: string;
 };
 
-export type StaffAccess = Pick<StaffSession, "role" | "canManageTeam">;
+export type StaffAccess = Pick<StaffSession, "role" | "canManageTeam" | "displayName">;
 
 export function allowedStaffEmails() {
   return new Set(
@@ -44,9 +46,13 @@ export function isAllowedStaffEmail(email: string | undefined) {
 export async function resolveStaffAccess(uid: string, email: string | undefined): Promise<StaffAccess | null> {
   const db = await getStaffFirestore();
   const record = await db.collection("admins").doc(uid).get();
-  const role = record.exists ? record.data().role : undefined;
-  if (isStaffRole(role)) return { role, canManageTeam: true };
-  return isAllowedStaffEmail(email) ? { role: "staff", canManageTeam: false } : null;
+  const data = record.exists ? record.data() : undefined;
+  const role = data?.role;
+  if (isStaffRole(role)) {
+    const name = typeof data?.displayName === "string" ? data.displayName.trim() : "";
+    return { role, canManageTeam: true, displayName: name };
+  }
+  return isAllowedStaffEmail(email) ? { role: "staff", canManageTeam: false, displayName: "" } : null;
 }
 
 function sessionSigningKey() {

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
+import { getStaffSession } from "@/lib/staff-auth";
 
 // Andika is drawn for new readers; its name is Swahili for "write".
 const andika = localFont({
@@ -29,11 +30,24 @@ export const viewport: Viewport = {
   themeColor: "#17523A",
 };
 
-export default function RootLayout({
+// Reading the session here is what makes the user menu possible, and it is why
+// every page renders on demand. getStaffSession is cached per request, so the
+// pages below reuse this one lookup rather than making their own.
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await getStaffSession();
+  const user = session
+    ? {
+        email: session.email,
+        displayName: session.displayName,
+        role: session.role,
+        canManageTeam: session.canManageTeam,
+      }
+    : null;
+
   return (
     <html
       lang="en"
@@ -41,7 +55,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="h-full flex antialiased">
-        <AppShell>{children}</AppShell>
+        <AppShell user={user}>{children}</AppShell>
       </body>
     </html>
   );

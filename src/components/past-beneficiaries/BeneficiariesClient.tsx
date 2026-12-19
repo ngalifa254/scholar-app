@@ -12,6 +12,7 @@ import {
   Pencil,
   Trash2,
   Download,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,6 +86,7 @@ export default function BeneficiariesClient({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
+  const [exportingView, setExportingView] = useState(false);
   const { toasts, pushToast, dismissToast } = useToasts();
 
   const filtered = useMemo(() => {
@@ -115,6 +117,20 @@ export default function BeneficiariesClient({
   }, [beneficiaries, search, statusFilter, sort]);
 
   const selection = useRowSelection(filtered);
+
+  /** Exports exactly the rows the filters currently leave on screen. */
+  async function handleExportView() {
+    if (filtered.length === 0) return;
+    setExportingView(true);
+    const result = await exportBeneficiariesCSV(filtered.map((item) => item.id));
+    setExportingView(false);
+    if (result.csv) {
+      downloadCsv(result.csv, csvFilename("past-beneficiaries"));
+      pushToast(`Exported ${filtered.length} record${filtered.length === 1 ? "" : "s"}.`);
+    } else {
+      pushToast(result.error ?? "Could not build the export.", "error");
+    }
+  }
 
   async function handleBulkExport() {
     const ids = selection.selectedIdList;
@@ -195,11 +211,27 @@ export default function BeneficiariesClient({
             {filtered.length} of {beneficiaries.length} scholarship graduates, in university or work
           </p>
         </div>
-        <Button asChild>
-          <Link href="/past-beneficiaries/new" className="flex items-center gap-1.5">
-            <UserPlus className="w-4 h-4" /> Add beneficiary
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exportingView || filtered.length === 0}
+            onClick={handleExportView}
+            className="gap-1.5"
+          >
+            {exportingView ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download aria-hidden="true" className="h-4 w-4" />
+            )}
+            Export
+          </Button>
+          <Button asChild>
+            <Link href="/past-beneficiaries/new" className="flex items-center gap-1.5">
+              <UserPlus className="w-4 h-4" /> Add beneficiary
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}

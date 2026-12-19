@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Download,
   Tag,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,7 @@ export default function ScholarsClient({ initialScholars, canBulkDelete = false 
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
+  const [exportingView, setExportingView] = useState(false);
   const { toasts, pushToast, dismissToast } = useToasts();
 
   const filtered = useMemo(() => {
@@ -167,6 +169,20 @@ export default function ScholarsClient({ initialScholars, canBulkDelete = false 
         previous && changed.has(previous.id) ? { ...previous, status } : previous
       );
       selection.clear();
+    }
+  }
+
+  /** Exports exactly the rows the filters currently leave on screen. */
+  async function handleExportView() {
+    if (filtered.length === 0) return;
+    setExportingView(true);
+    const result = await exportScholarsCSV(filtered.map((scholar) => scholar.id));
+    setExportingView(false);
+    if (result.csv) {
+      downloadCsv(result.csv, csvFilename("scholars"));
+      pushToast(`Exported ${filtered.length} scholar${filtered.length === 1 ? "" : "s"}.`);
+    } else {
+      pushToast(result.error ?? "Could not build the export.", "error");
     }
   }
 
@@ -264,11 +280,27 @@ export default function ScholarsClient({ initialScholars, canBulkDelete = false 
             {filtered.length} of {scholars.length} scholars in Grades 10 to 12
           </p>
         </div>
-        <Button asChild>
-          <Link href="/scholars/new" className="flex items-center gap-1.5">
-            <UserPlus className="w-4 h-4" /> Add scholar
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exportingView || filtered.length === 0}
+            onClick={handleExportView}
+            className="gap-1.5"
+          >
+            {exportingView ? (
+              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download aria-hidden="true" className="h-4 w-4" />
+            )}
+            Export
+          </Button>
+          <Button asChild>
+            <Link href="/scholars/new" className="flex items-center gap-1.5">
+              <UserPlus className="w-4 h-4" /> Add scholar
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}

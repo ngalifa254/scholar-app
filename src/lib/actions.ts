@@ -740,7 +740,8 @@ export async function saveSettings(
     scoring_hardship: settings.scoringHardship,
   };
   await db.collection("settings").doc("1").set(payload, { merge: true });
-  revalidatePath("/settings");
+  // Programme and scoring now live on the Applicants page.
+  revalidatePath("/applicants");
   revalidatePath("/");
   return {};
 }

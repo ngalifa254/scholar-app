@@ -1,4 +1,4 @@
-import { getApplicants } from "@/lib/db";
+import { getApplicants, getSettings } from "@/lib/db";
 import { requireStaffSession } from "@/lib/staff-auth";
 import ApplicantsClient from "@/components/applicants/ApplicantsClient";
 import type { ApplicantStatus } from "@/types";
@@ -11,8 +11,9 @@ export default async function ApplicantsPage({
   searchParams: Promise<{ status?: string | string[] }>;
 }) {
   // getStaffSession is cached per request, so this costs no extra read.
-  const [applicants, { status }, session] = await Promise.all([
+  const [applicants, settings, { status }, session] = await Promise.all([
     getApplicants(),
+    getSettings(),
     searchParams,
     requireStaffSession(),
   ]);
@@ -24,6 +25,7 @@ export default async function ApplicantsPage({
       initialApplicants={applicants}
       initialStatus={initialStatus}
       canBulkDelete={session.role === "superadmin"}
+      settings={settings}
     />
   );
 }

@@ -1,0 +1,87 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { LogOut, Users } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+export interface SignedInUser {
+  email: string;
+  displayName: string;
+  role: "staff" | "superadmin";
+  canManageTeam: boolean;
+}
+
+const ROLE_LABEL: Record<SignedInUser["role"], string> = {
+  staff: "Staff",
+  superadmin: "Superadmin",
+};
+
+/** Two letters from a display name, or the first two of the email's local part. */
+function initialsFor(user: SignedInUser) {
+  const name = user.displayName.trim();
+  if (name) {
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  const local = user.email.split("@")[0] ?? "";
+  return (local.slice(0, 2) || "?").toUpperCase();
+}
+
+export function UserMenu({ user }: { user: SignedInUser }) {
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  const name = user.displayName.trim() || user.email;
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    await fetch("/api/auth/session", { method: "DELETE" });
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Account menu for ${name}`}
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <span aria-hidden="true">{initialsFor(user)}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <div className="px-2 py-1.5">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
+        </div>
+        <DropdownMenuSeparator />
+        {user.canManageTeam && (
+          <DropdownMenuItem asChild>
+            <Link href="/team" className="flex items-center gap-2">
+              <Users aria-hidden="true" className="h-4 w-4" /> Team
+            </Link>
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="flex items-center gap-2"
+        >
+          <LogOut aria-hidden="true" className="h-4 w-4" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
