@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "migrate:supabase": "tsx scripts/migrate-supabase-to-firebase.ts",
     "seed": "tsx src/scripts/seed.ts",
     "desktop": "pnpm --filter wahome-foundation-student-center-desktop run desktop",
     "desktop:win": "pnpm --filter wahome-foundation-student-center-desktop run desktop:win",
@@ -40,6 +41,7 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
