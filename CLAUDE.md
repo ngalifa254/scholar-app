@@ -38,11 +38,33 @@ requires a staff session.
   redirects any request without a `__session` cookie to `/login?next=…`. It only
   checks for the cookie's presence; the cookie is verified, and team membership
   re-checked on every request, in `getStaffSession` in `src/lib/staff-auth.ts`.
-- **Mutations** are server actions in `src/lib/actions.ts` and
+- **Mutations** are server actions in `src/lib/actions.ts`,
+  `src/lib/bulk-actions.ts` (multi-row status changes and deletes) and
   `src/lib/team-actions.ts`.
 - **Files** live in Cloud Storage under `applicant-photos/{photos,docs,reports}/`
   and are served only through the authenticated `GET /api/files` route, which
-  restricts the path prefix and the returned content types.
+  restricts the path prefix and the returned content types. It streams the
+  Storage body rather than buffering it, and sends
+  `Cache-Control: private, max-age=86400` with the object's ETag, forwarding
+  `If-None-Match` to Cloud Storage so a revalidation costs no bytes. The cache
+  is never `public`: these are children's records.
+- **Photo thumbnails.** Every profile photo upload writes two WebP copies
+  beside the original, named by the convention in `src/lib/photo-variants.ts`:
+
+  ```text
+  applicant-photos/photos/<id>.jpg        the original, kept for download
+  applicant-photos/photos/<id>_128.webp   lists, cards and avatars
+  applicant-photos/photos/<id>_600.webp   detail pages and the dashboard band
+  ```
+
+  Records keep storing the original's `/api/files?path=…` URL. A caller asks
+  for a size by adding `&w=128` or `&w=600`, and the route resolves the
+  thumbnail, falling back to the original when it is missing. Nothing about the
+  data model changes, so photos uploaded before thumbnails existed keep working;
+  `pnpm run backfill:thumbnails` fills them in. Deleting a photo deletes its
+  thumbnails with it (`deleteStaffPhoto`). Images stay `unoptimized` in
+  `next/image` because `/api/files` needs the session cookie, which Next's image
+  optimiser does not send — the stored thumbnail is the optimisation.
 - **Firestore collections:** `applicants`, `scholars`, `past_beneficiaries`,
   `form_templates`, `form_documents`, `settings` (single doc `1`), and the
   shared `admins` collection.
@@ -86,6 +108,15 @@ requires a staff session.
 - Roles are **`staff`** and **`superadmin`**. Only a superadmin can remove
   another superadmin; the last superadmin cannot be removed; nobody can remove
   their own account.
+- **Bulk delete is superadmin-only.** The action bar hides the button for
+  everyone else, and the server actions in `src/lib/bulk-actions.ts` check
+  `session.role === "superadmin"` again before deleting, because a server
+  action is a public endpoint. Bulk status changes need only a staff session.
+  A bulk delete also removes each record's photos, their thumbnails and its
+  documents, but keeps any file a surviving record still points at — an
+  applicant and the scholar made from them share photo and document URLs.
+- `/team` checks `canManageTeam` on the server and redirects anyone else to
+  the dashboard. The user menu hides the entry, but that is not the control.
 - `FIREBASE_STAFF_EMAILS` is a comma-separated **fallback allowlist**: those
   accounts may sign in without an `admins` record, but get role `staff` and
   cannot manage the team. In production it lives in Cloud Secret Manager, not in
@@ -97,9 +128,16 @@ requires a staff session.
 
 ## App sections
 
+The sidebar has five entries — Dashboard, Applicants, Scholars, Past
+beneficiaries, Resources. Everything else hangs off the avatar menu at the top
+right of every page, which shows the signed-in person's name, email and role,
+then **Team** when `session.canManageTeam` is true, then **Sign out**. The
+sidebar carries no Settings entry and no Sign out.
+
 - **Dashboard** (`/`) — counts, recent activity, programme summary.
 - **Applicants** (`/applicants`) — list, detail, create, edit; scoring,
-  documents, photos, CSV export.
+  documents, photos, CSV export; and the **Programme & scoring** side sheet,
+  which holds what used to be the Settings page's first two tabs.
 - **Scholars** (`/scholars`) — list, detail, create, edit; documents and
   programme actions.
 - **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit.
@@ -107,8 +145,23 @@ requires a staff session.
   files. Renamed from Forms; `/forms` redirects to it. Only the user-facing
   name and the code changed: the Firestore collections are still
   `form_templates` and `form_documents`, and the Storage paths are unchanged.
-- **Settings** (`/settings`) — four tabs: Programme, Scoring, **Team** (add and
-  remove `admins` members, change roles) and Export.
+- **Team** (`/team`) — add and remove `admins` members, change roles. Reached
+  from the avatar menu, not the sidebar.
+- **There is no Settings page.** `/settings` redirects to `/applicants`. Its
+  four tabs moved: Programme and Scoring into the Programme & scoring sheet on
+  Applicants, Team to `/team`, and Export to an **Export** button in the header
+  of each of the three lists, which exports the rows the current filters leave
+  on screen rather than the whole collection.
+
+### Multi-select
+
+All three record lists carry a tick box per row and one in the header that
+selects every row in the current filtered view. Selection is narrowed to the
+visible rows while rendering (`src/lib/use-row-selection.ts`), so the count
+always matches what is on screen and a bulk action can never reach a filtered-out
+record. Shift-click selects a range. Once anything is ticked a sticky
+`BulkActionBar` offers: set status and export selected everywhere, and delete
+selected for a superadmin. Results, partial success included, go to a toast.
 
 ## Scoring
 
@@ -130,9 +183,10 @@ Each of four criteria is scored 0–100, then combined into a single
 
 Default weights are **40 / 30 / 20 / 10** (child status / academic / character /
 hardship). They are stored in the `settings` document and are adjustable on the
-Settings → Scoring tab, where they must add up to 100%; changing them offers a
-recompute of every applicant's score. `computeScore` in `src/lib/scoring.ts`
-uses the 40/30/20/10 defaults.
+Scoring tab of the **Programme & scoring** sheet on the Applicants page, where
+they must add up to 100%. Recomputing every applicant's score is offered there
+and asks for confirmation first. `computeScore` in `src/lib/scoring.ts` uses
+the 40/30/20/10 defaults.
 
 ## Planned, not built
 
@@ -153,6 +207,7 @@ pnpm desktop             # run the Electron shell
 pnpm desktop:win         # build the Windows installer
 pnpm desktop:mac         # build the macOS installer
 pnpm run migrate:supabase  # Supabase → Firebase import, dry run (--apply to write)
+pnpm run backfill:thumbnails  # add missing photo thumbnails, dry run (--apply to write)
 ```
 
 ## Rules

@@ -38,6 +38,7 @@ variable.
 | `pnpm desktop` | Run the Electron desktop shell |
 | `pnpm desktop:win` / `pnpm desktop:mac` | Build the Windows / macOS installer |
 | `pnpm run migrate:supabase` | Supabase → Firebase import (dry run; `--apply` to write) |
+| `pnpm run backfill:thumbnails` | Add missing photo thumbnails (dry run; `--apply` to write) |
 
 ## What is in it
 
