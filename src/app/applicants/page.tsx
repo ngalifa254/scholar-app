@@ -1,4 +1,5 @@
 import { getApplicants } from "@/lib/db";
+import { requireStaffSession } from "@/lib/staff-auth";
 import ApplicantsClient from "@/components/applicants/ApplicantsClient";
 import type { ApplicantStatus } from "@/types";
 
@@ -9,8 +10,20 @@ export default async function ApplicantsPage({
 }: {
   searchParams: Promise<{ status?: string | string[] }>;
 }) {
-  const [applicants, { status }] = await Promise.all([getApplicants(), searchParams]);
+  // getStaffSession is cached per request, so this costs no extra read.
+  const [applicants, { status }, session] = await Promise.all([
+    getApplicants(),
+    searchParams,
+    requireStaffSession(),
+  ]);
   const initialStatus = STATUSES.find((value) => value === status) ?? "all";
   // Keyed so that following a dashboard link always applies its filter.
-  return <ApplicantsClient key={initialStatus} initialApplicants={applicants} initialStatus={initialStatus} />;
+  return (
+    <ApplicantsClient
+      key={initialStatus}
+      initialApplicants={applicants}
+      initialStatus={initialStatus}
+      canBulkDelete={session.role === "superadmin"}
+    />
+  );
 }

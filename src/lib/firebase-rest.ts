@@ -281,11 +281,17 @@ export async function getStaffFirestore() {
     batch() {
       const writes: Array<Record<string, unknown>> = [];
       return {
+        get size() {
+          return writes.length;
+        },
         update(reference: { path: string }, data: Record<string, unknown>) {
           writes.push({
             update: { name: documentName(reference.path), fields: encodeFields(data) },
             updateMask: { fieldPaths: Object.keys(data) },
           });
+        },
+        delete(reference: { path: string }) {
+          writes.push({ delete: documentName(reference.path) });
         },
         commit: async () => {
           if (!writes.length) return;

@@ -14,6 +14,8 @@ import {
   Archive,
   UserRoundX,
   RotateCcw,
+  Download,
+  Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,8 +49,15 @@ import {
 } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
-import { deleteScholar } from "@/lib/actions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkActionBar } from "@/components/ui/bulk-action-bar";
+import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
+import { ToastViewport, useToasts } from "@/components/ui/toast";
+import { deleteScholar, exportScholarsCSV } from "@/lib/actions";
 import { updateScholarProgramStatus } from "@/lib/actions";
+import { bulkDeleteScholars, bulkUpdateScholarStatus } from "@/lib/bulk-actions";
+import { useRowSelection } from "@/lib/use-row-selection";
+import { csvFilename, downloadCsv } from "@/lib/download-csv";
 import type { Scholar, ScholarStatus } from "@/types";
 
 const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }> = {
@@ -61,11 +70,21 @@ const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }>
 
 type SortKey = "firstName" | "school" | "yearJoined" | "status";
 
+// Archiving is left out on purpose: it copies the scholar into past
+// beneficiaries and deletes the original, which is not a batched write.
+const BULK_STATUSES: Array<{ value: ScholarStatus; label: string }> = [
+  { value: "active", label: "Active" },
+  { value: "completed", label: "Completed" },
+  { value: "deferred", label: "Deferred" },
+];
+
 interface Props {
   initialScholars: Scholar[];
+  /** Bulk delete is for superadmins only; the server action re-checks. */
+  canBulkDelete?: boolean;
 }
 
-export default function ScholarsClient({ initialScholars }: Props) {
+export default function ScholarsClient({ initialScholars, canBulkDelete = false }: Props) {
   const [scholars, setScholars] = useState<Scholar[]>(initialScholars);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ScholarStatus | "all">("all");
@@ -81,6 +100,10 @@ export default function ScholarsClient({ initialScholars }: Props) {
   const [statusTarget, setStatusTarget] = useState<{ scholar: Scholar; status: ScholarStatus } | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
+  const { toasts, pushToast, dismissToast } = useToasts();
 
   const filtered = useMemo(() => {
     let list = [...scholars];
@@ -108,6 +131,77 @@ export default function ScholarsClient({ initialScholars }: Props) {
 
     return list;
   }, [scholars, search, statusFilter, gradeFilter, sort]);
+
+  const selection = useRowSelection(filtered);
+
+  /** Reports what a bulk action managed, including partial success. */
+  function reportBulk(result: { succeeded: number; failed: number; error?: string }, done: string) {
+    if (result.error) {
+      pushToast(result.error, "error");
+      return false;
+    }
+    if (result.failed > 0) {
+      pushToast(
+        `${result.succeeded} ${done}, ${result.failed} could not be. Try again or check the record.`,
+        result.succeeded > 0 ? "info" : "error"
+      );
+      return result.succeeded > 0;
+    }
+    pushToast(`${result.succeeded} scholar${result.succeeded === 1 ? "" : "s"} ${done}.`);
+    return true;
+  }
+
+  async function handleBulkStatus(status: ScholarStatus) {
+    const ids = selection.selectedIdList;
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    const result = await bulkUpdateScholarStatus(ids, status);
+    setBulkBusy(false);
+    const label = BULK_STATUSES.find((item) => item.value === status)?.label ?? status;
+    if (reportBulk(result, `set to ${label}`)) {
+      const changed = new Set(ids);
+      setScholars((previous) =>
+        previous.map((scholar) => (changed.has(scholar.id) ? { ...scholar, status } : scholar))
+      );
+      setDetailTarget((previous) =>
+        previous && changed.has(previous.id) ? { ...previous, status } : previous
+      );
+      selection.clear();
+    }
+  }
+
+  async function handleBulkExport() {
+    const ids = selection.selectedIdList;
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    const result = await exportScholarsCSV(ids);
+    setBulkBusy(false);
+    if (result.csv) {
+      downloadCsv(result.csv, csvFilename("scholars", true));
+      pushToast(`Exported ${ids.length} scholar${ids.length === 1 ? "" : "s"}.`);
+    } else {
+      pushToast(result.error ?? "Could not build the export.", "error");
+    }
+  }
+
+  async function handleBulkDelete() {
+    const ids = selection.selectedIdList;
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    setBulkDeleteError(null);
+    const result = await bulkDeleteScholars(ids);
+    setBulkBusy(false);
+    if (result.error) {
+      setBulkDeleteError(result.error);
+      return;
+    }
+    const removed = new Set(ids);
+    setScholars((previous) => previous.filter((scholar) => !removed.has(scholar.id)));
+    setDetailTarget((previous) => (previous && removed.has(previous.id) ? null : previous));
+    selection.clear();
+    setBulkDeleteOpen(false);
+    reportBulk(result, "deleted");
+  }
 
   function toggleSort(key: SortKey) {
     setSort((prev) =>
@@ -223,6 +317,19 @@ export default function ScholarsClient({ initialScholars }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="bg-transparent">
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={selection.allSelected}
+                  indeterminate={selection.someSelected}
+                  onChange={selection.toggleAll}
+                  disabled={filtered.length === 0}
+                  aria-label={
+                    selection.allSelected
+                      ? "Clear selection"
+                      : `Select all ${filtered.length} scholars shown`
+                  }
+                />
+              </TableHead>
               <TableHead
                 aria-sort={sort.key === "firstName" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
@@ -275,7 +382,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
                   No scholars found.{" "}
                   <Link href="/scholars/new" className="text-primary underline">
                     Add the first one.
@@ -283,7 +390,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              filtered.map((scholar) => {
+              filtered.map((scholar, rowIndex) => {
                 const cfg = STATUS_CONFIG[scholar.status] ?? STATUS_CONFIG.active;
                 return (
                   <TableRow
@@ -302,6 +409,16 @@ export default function ScholarsClient({ initialScholars }: Props) {
                       }
                     }}
                   >
+                    {/* Stops a tick from also opening the detail sheet. */}
+                    <TableCell onClick={(event) => event.stopPropagation()}>
+                      <Checkbox
+                        checked={selection.isSelected(scholar.id)}
+                        onChange={(event) =>
+                          selection.toggleRow(rowIndex, (event.nativeEvent as MouseEvent).shiftKey)
+                        }
+                        aria-label={`Select ${scholar.firstName} ${scholar.lastName}`}
+                      />
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <ApplicantAvatar
@@ -398,6 +515,62 @@ export default function ScholarsClient({ initialScholars }: Props) {
           </TableBody>
         </Table>
       </div>
+
+      <BulkActionBar
+        count={selection.selectedCount}
+        noun="scholar"
+        busy={bulkBusy}
+        onClear={selection.clear}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="sm" disabled={bulkBusy} className="gap-1.5">
+              <Tag aria-hidden="true" className="h-3.5 w-3.5" /> Set status
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {BULK_STATUSES.map((item) => (
+              <DropdownMenuItem key={item.value} onClick={() => handleBulkStatus(item.value)}>
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={bulkBusy}
+          onClick={handleBulkExport}
+          className="gap-1.5"
+        >
+          <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
+        </Button>
+        {canBulkDelete && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bulkBusy}
+            onClick={() => { setBulkDeleteError(null); setBulkDeleteOpen(true); }}
+            className="gap-1.5 text-destructive hover:text-destructive"
+          >
+            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Delete selected
+          </Button>
+        )}
+      </BulkActionBar>
+
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        count={selection.selectedCount}
+        noun="scholar"
+        busy={bulkBusy}
+        error={bulkDeleteError}
+        onOpenChange={(open) => { setBulkDeleteOpen(open); if (!open) setBulkDeleteError(null); }}
+        onConfirm={handleBulkDelete}
+      />
+
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
 
       <Sheet open={!!detailTarget} onOpenChange={(open) => { if (!open) setDetailTarget(null); }}>
         <SheetContent>

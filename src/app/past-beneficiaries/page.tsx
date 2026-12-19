@@ -1,4 +1,5 @@
 import { getPastBeneficiaries } from "@/lib/db";
+import { requireStaffSession } from "@/lib/staff-auth";
 import BeneficiariesClient from "@/components/past-beneficiaries/BeneficiariesClient";
 import type { Metadata } from "next";
 
@@ -8,6 +9,14 @@ export const metadata: Metadata = {
 };
 
 export default async function PastBeneficiariesPage() {
-  const beneficiaries = await getPastBeneficiaries();
-  return <BeneficiariesClient initialBeneficiaries={beneficiaries} />;
+  const [beneficiaries, session] = await Promise.all([
+    getPastBeneficiaries(),
+    requireStaffSession(),
+  ]);
+  return (
+    <BeneficiariesClient
+      initialBeneficiaries={beneficiaries}
+      canBulkDelete={session.role === "superadmin"}
+    />
+  );
 }

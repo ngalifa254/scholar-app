@@ -799,69 +799,92 @@ export async function recomputeAllScores(
 
 // ─── CSV Export ───────────────────────────────────────────────────────────────
 
-export async function exportApplicantsCSV(): Promise<{ csv?: string; error?: string }> {
+/** Quotes a CSV cell, doubling any quote inside it so a name with " survives. */
+function csvCell(value: unknown) {
+  const text = value === null || value === undefined ? "" : String(value);
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function csvDocument(header: string[], rows: Array<Array<string | number>>) {
+  return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+}
+
+/**
+ * Keeps only the records the caller asked for, so "Export selected" matches
+ * what is ticked on screen. An empty or missing list means every record.
+ */
+function pickSelectedDocs<T extends { id: string }>(docs: readonly T[], ids?: string[]) {
+  if (!ids || ids.length === 0) return docs;
+  const wanted = new Set(ids);
+  return docs.filter((document) => wanted.has(document.id));
+}
+
+export async function exportApplicantsCSV(ids?: string[]): Promise<{ csv?: string; error?: string }> {
   const db = await getStaffFirestore();
   const snapshot = await db.collection("applicants").get();
-  const data = snapshot.docs
+  const data = pickSelectedDocs(snapshot.docs, ids)
     .map((document) => document.data())
     .sort((a, b) => Number(b.total_score ?? 0) - Number(a.total_score ?? 0));
 
-  const header = "Name,Email,Institution,Grade,Location,Status,Score,Applied Date,Rank";
-  const rows = data.map((r) =>
-    [
-      `"${r.first_name} ${r.last_name}"`,
-      r.email ?? "",
-      `"${r.institution ?? ""}"`,
-      r.year_of_study ?? "",
-      `"${r.location ?? ""}"`,
-      r.status ?? "",
-      r.total_score ?? "",
-      r.applied_date ?? "",
-      r.rank ?? "",
-    ].join(",")
-  );
-  return { csv: [header, ...rows].join("\n") };
+  return {
+    csv: csvDocument(
+      ["Name", "Email", "Institution", "Grade", "Location", "Status", "Score", "Applied Date", "Rank"],
+      data.map((r) => [
+        `${r.first_name} ${r.last_name}`,
+        r.email ?? "",
+        r.institution ?? "",
+        r.year_of_study ?? "",
+        r.location ?? "",
+        r.status ?? "",
+        r.total_score ?? "",
+        r.applied_date ?? "",
+        r.rank ?? "",
+      ])
+    ),
+  };
 }
 
-export async function exportScholarsCSV(): Promise<{ csv?: string; error?: string }> {
+export async function exportScholarsCSV(ids?: string[]): Promise<{ csv?: string; error?: string }> {
   const db = await getStaffFirestore();
   const snapshot = await db.collection("scholars").get();
-  const data = snapshot.docs
+  const data = pickSelectedDocs(snapshot.docs, ids)
     .map((document) => document.data())
     .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")));
 
-  const header = "Name,School,Grade,Location,Status,Year Joined";
-  const rows = data.map((r) =>
-    [
-      `"${r.first_name} ${r.last_name}"`,
-      `"${r.school ?? ""}"`,
-      r.grade ?? "",
-      `"${r.location ?? ""}"`,
-      r.status ?? "",
-      r.year_joined ?? "",
-    ].join(",")
-  );
-  return { csv: [header, ...rows].join("\n") };
+  return {
+    csv: csvDocument(
+      ["Name", "School", "Grade", "Location", "Status", "Year Joined"],
+      data.map((r) => [
+        `${r.first_name} ${r.last_name}`,
+        r.school ?? "",
+        r.grade ?? "",
+        r.location ?? "",
+        r.status ?? "",
+        r.year_joined ?? "",
+      ])
+    ),
+  };
 }
 
-export async function exportBeneficiariesCSV(): Promise<{ csv?: string; error?: string }> {
+export async function exportBeneficiariesCSV(ids?: string[]): Promise<{ csv?: string; error?: string }> {
   const db = await getStaffFirestore();
   const snapshot = await db.collection("past_beneficiaries").get();
-  const data = snapshot.docs
+  const data = pickSelectedDocs(snapshot.docs, ids)
     .map((document) => document.data())
     .sort((a, b) => Number(b.year_graduated ?? 0) - Number(a.year_graduated ?? 0));
 
-  const header = "Name,High School,Year Graduated,Status,Institution,Field of Study,Location";
-  const rows = data.map((r) =>
-    [
-      `"${r.first_name} ${r.last_name}"`,
-      `"${r.high_school ?? ""}"`,
-      r.year_graduated ?? "",
-      r.current_status ?? "",
-      `"${r.institution ?? ""}"`,
-      `"${r.field_of_study ?? ""}"`,
-      `"${r.location ?? ""}"`,
-    ].join(",")
-  );
-  return { csv: [header, ...rows].join("\n") };
+  return {
+    csv: csvDocument(
+      ["Name", "High School", "Year Graduated", "Status", "Institution", "Field of Study", "Location"],
+      data.map((r) => [
+        `${r.first_name} ${r.last_name}`,
+        r.high_school ?? "",
+        r.year_graduated ?? "",
+        r.current_status ?? "",
+        r.institution ?? "",
+        r.field_of_study ?? "",
+        r.location ?? "",
+      ])
+    ),
+  };
 }

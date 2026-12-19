@@ -11,6 +11,7 @@ import {
   Eye,
   Pencil,
   Trash2,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +44,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
-import { deletePastBeneficiary } from "@/lib/actions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkActionBar } from "@/components/ui/bulk-action-bar";
+import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
+import { ToastViewport, useToasts } from "@/components/ui/toast";
+import { deletePastBeneficiary, exportBeneficiariesCSV } from "@/lib/actions";
+import { bulkDeletePastBeneficiaries } from "@/lib/bulk-actions";
+import { useRowSelection } from "@/lib/use-row-selection";
+import { csvFilename, downloadCsv } from "@/lib/download-csv";
 import type { PastBeneficiary, BeneficiaryStatus } from "@/types";
 
 const STATUS_CONFIG: Record<BeneficiaryStatus, { label: string; className: string }> = {
@@ -56,9 +64,14 @@ type SortKey = "firstName" | "highSchool" | "yearGraduated" | "currentStatus";
 
 interface Props {
   initialBeneficiaries: PastBeneficiary[];
+  /** Bulk delete is for superadmins only; the server action re-checks. */
+  canBulkDelete?: boolean;
 }
 
-export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
+export default function BeneficiariesClient({
+  initialBeneficiaries,
+  canBulkDelete = false,
+}: Props) {
   const [beneficiaries, setBeneficiaries] = useState<PastBeneficiary[]>(initialBeneficiaries);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<BeneficiaryStatus | "all">("all");
@@ -69,6 +82,10 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<PastBeneficiary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleteError, setBulkDeleteError] = useState<string | null>(null);
+  const { toasts, pushToast, dismissToast } = useToasts();
 
   const filtered = useMemo(() => {
     let list = [...beneficiaries];
@@ -96,6 +113,47 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
 
     return list;
   }, [beneficiaries, search, statusFilter, sort]);
+
+  const selection = useRowSelection(filtered);
+
+  async function handleBulkExport() {
+    const ids = selection.selectedIdList;
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    const result = await exportBeneficiariesCSV(ids);
+    setBulkBusy(false);
+    if (result.csv) {
+      downloadCsv(result.csv, csvFilename("past-beneficiaries", true));
+      pushToast(`Exported ${ids.length} record${ids.length === 1 ? "" : "s"}.`);
+    } else {
+      pushToast(result.error ?? "Could not build the export.", "error");
+    }
+  }
+
+  async function handleBulkDelete() {
+    const ids = selection.selectedIdList;
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    setBulkDeleteError(null);
+    const result = await bulkDeletePastBeneficiaries(ids);
+    setBulkBusy(false);
+    if (result.error) {
+      setBulkDeleteError(result.error);
+      return;
+    }
+    const removed = new Set(ids);
+    setBeneficiaries((previous) => previous.filter((item) => !removed.has(item.id)));
+    selection.clear();
+    setBulkDeleteOpen(false);
+    if (result.failed > 0) {
+      pushToast(
+        `${result.succeeded} deleted, ${result.failed} could not be. Try again or check the record.`,
+        result.succeeded > 0 ? "info" : "error"
+      );
+    } else {
+      pushToast(`${result.succeeded} record${result.succeeded === 1 ? "" : "s"} deleted.`);
+    }
+  }
 
   function toggleSort(key: SortKey) {
     setSort((prev) =>
@@ -180,6 +238,19 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="bg-transparent">
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={selection.allSelected}
+                  indeterminate={selection.someSelected}
+                  onChange={selection.toggleAll}
+                  disabled={filtered.length === 0}
+                  aria-label={
+                    selection.allSelected
+                      ? "Clear selection"
+                      : `Select all ${filtered.length} records shown`
+                  }
+                />
+              </TableHead>
               <TableHead
                 aria-sort={sort.key === "firstName" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
@@ -221,7 +292,7 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
                   No records found.{" "}
                   <Link href="/past-beneficiaries/new" className="text-primary underline">
                     Add the first one.
@@ -229,10 +300,19 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
                 </TableCell>
               </TableRow>
             ) : (
-              filtered.map((b) => {
+              filtered.map((b, rowIndex) => {
                 const cfg = STATUS_CONFIG[b.currentStatus] ?? STATUS_CONFIG.other;
                 return (
                   <TableRow key={b.id} className="group">
+                    <TableCell>
+                      <Checkbox
+                        checked={selection.isSelected(b.id)}
+                        onChange={(event) =>
+                          selection.toggleRow(rowIndex, (event.nativeEvent as MouseEvent).shiftKey)
+                        }
+                        aria-label={`Select ${b.firstName} ${b.lastName}`}
+                      />
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <ApplicantAvatar
@@ -318,6 +398,48 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
           </TableBody>
         </Table>
       </div>
+
+      <BulkActionBar
+        count={selection.selectedCount}
+        noun="record"
+        busy={bulkBusy}
+        onClear={selection.clear}
+      >
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={bulkBusy}
+          onClick={handleBulkExport}
+          className="gap-1.5"
+        >
+          <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
+        </Button>
+        {canBulkDelete && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bulkBusy}
+            onClick={() => { setBulkDeleteError(null); setBulkDeleteOpen(true); }}
+            className="gap-1.5 text-destructive hover:text-destructive"
+          >
+            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Delete selected
+          </Button>
+        )}
+      </BulkActionBar>
+
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        count={selection.selectedCount}
+        noun="record"
+        busy={bulkBusy}
+        error={bulkDeleteError}
+        onOpenChange={(open) => { setBulkDeleteOpen(open); if (!open) setBulkDeleteError(null); }}
+        onConfirm={handleBulkDelete}
+      />
+
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
 
       {/* Delete Confirmation Dialog */}
       <Dialog
