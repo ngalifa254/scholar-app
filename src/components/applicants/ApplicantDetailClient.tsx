@@ -146,6 +146,8 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                 lastName={app.lastName}
                 photoUrl={app.profilePhotoUrl}
                 size={112}
+                thumbnailWidth={600}
+                loading="eager"
               />
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-3 mb-1">

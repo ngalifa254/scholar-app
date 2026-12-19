@@ -425,6 +425,58 @@ export async function deleteStaffObject(path: string) {
   }
 }
 
+function storageObjectUrl(path: string) {
+  const bucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+  if (!bucket) throw new Error("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET is not configured.");
+  return `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(path)}`;
+}
+
+/**
+ * Opens an object for streaming rather than buffering it. Returns null when the
+ * object does not exist, so callers can fall back to another path. A caller
+ * that passes `ifNoneMatch` may get status 304 with no body, which it should
+ * pass on to the browser.
+ */
+export async function openStaffObject(
+  path: string,
+  options: { ifNoneMatch?: string | null } = {}
+): Promise<
+  | {
+      status: number;
+      body: ReadableStream<Uint8Array> | null;
+      contentType: string;
+      etag: string | null;
+      contentLength: string | null;
+    }
+  | null
+> {
+  const accessToken = await getGoogleAccessToken();
+  const response = await fetch(`${storageObjectUrl(path)}?alt=media`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(options.ifNoneMatch ? { "If-None-Match": options.ifNoneMatch } : {}),
+    },
+    cache: "no-store",
+  });
+
+  if (response.status === 404) {
+    await response.body?.cancel();
+    return null;
+  }
+  if (!response.ok && response.status !== 304) {
+    await response.body?.cancel();
+    throw new Error(`Cloud Storage read failed (${response.status}): ${response.statusText}`);
+  }
+
+  return {
+    status: response.status,
+    body: response.status === 304 ? null : response.body,
+    contentType: response.headers.get("content-type") ?? "application/octet-stream",
+    etag: response.headers.get("etag"),
+    contentLength: response.headers.get("content-length"),
+  };
+}
+
 export async function downloadStaffObject(path: string) {
   const bucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
   if (!bucket) throw new Error("NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET is not configured.");

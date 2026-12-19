@@ -12,6 +12,7 @@
     "start": "next start",
     "lint": "eslint",
     "migrate:supabase": "tsx scripts/migrate-supabase-to-firebase.ts",
+    "backfill:thumbnails": "tsx scripts/backfill-thumbnails.ts",
     "desktop": "pnpm --filter wahome-foundation-student-center-desktop run desktop",
     "desktop:win": "pnpm --filter wahome-foundation-student-center-desktop run desktop:win",
     "desktop:mac": "pnpm --filter wahome-foundation-student-center-desktop run desktop:mac"
@@ -37,6 +38,7 @@
     "next": "16.2.7",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "sharp": "^0.34.5",
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {

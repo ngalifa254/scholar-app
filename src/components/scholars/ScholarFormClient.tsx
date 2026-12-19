@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Image from "next/image";
+import { photoVariantUrl } from "@/lib/photo-variants";
 import Link from "next/link";
 import { ArrowLeft, Save, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -106,7 +107,15 @@ export default function ScholarFormClient({ scholar }: Props) {
                 className="group relative h-24 w-24 rounded-md overflow-hidden bg-sky-soft flex items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary/60 transition-colors shrink-0"
               >
                 {photoPreview ? (
-                  <Image src={photoPreview} alt="Profile" fill unoptimized className="object-cover" sizes="96px" />
+                  <Image
+                    src={photoVariantUrl(photoPreview, 600) ?? photoPreview}
+                    alt="Profile"
+                    fill
+                    unoptimized
+                    loading="eager"
+                    className="object-cover"
+                    sizes="96px"
+                  />
                 ) : (
                   <Camera className="h-8 w-8 text-primary/50 group-hover:text-primary/80 transition-colors" />
                 )}

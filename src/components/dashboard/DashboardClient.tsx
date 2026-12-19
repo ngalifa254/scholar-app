@@ -167,6 +167,7 @@ function ClassPhoto({ scholars }: { scholars: Scholar[] }) {
                   lastName={scholar.lastName}
                   photoUrl={scholar.profilePhotoUrl}
                   sizes="288px"
+                  loading="eager"
                   className="h-52 xl:h-64"
                 />
                 <span className="block px-5 pt-3">

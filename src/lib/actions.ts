@@ -3,12 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getStaffFirestore } from "./staff-firestore";
-import { privateFileUrl, uploadStaffFile, deleteStaffFile } from "./staff-storage";
+import { privateFileUrl, uploadStaffFile, uploadStaffPhoto, deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { computeScore } from "./scoring";
+import { isPhotoObjectPath } from "./photo-variants";
 import type { ApplicantStatus, AppSettings, ChildStatus, AcademicMerit, CharacterLeadership, ScholarStatus, BeneficiaryStatus, FormDocumentFolder } from "@/types";
 
+/**
+ * Stores a profile photo and the 128px and 600px thumbnails the lists and
+ * detail pages read. The record keeps pointing at the original.
+ */
 async function uploadProfilePhoto(file: File): Promise<string | null> {
-  const path = await uploadStaffFile(file, "photos");
+  const path = await uploadStaffPhoto(file);
   return privateFileUrl(path);
 }
 
@@ -182,7 +187,8 @@ export async function clearApplicants(): Promise<{ deletedCount?: number; fileDe
   for (const path of filePaths) {
     if (protectedPaths.has(path)) continue;
     try {
-      await deleteStaffFile(path);
+      // Photos take their thumbnails with them.
+      await (isPhotoObjectPath(path) ? deleteStaffPhoto(path) : deleteStaffFile(path));
     } catch {
       fileDeleteFailures += 1;
     }

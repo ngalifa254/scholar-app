@@ -18,6 +18,7 @@ export function ProfileBand({ firstName, lastName, photoUrl, subtitle, details, 
         lastName={lastName}
         photoUrl={photoUrl}
         sizes="240px"
+        loading="eager"
         className="h-60 w-60 shrink-0 rounded-lg bg-sky-soft"
       />
       <div className="flex min-w-0 flex-1 flex-col pb-1">

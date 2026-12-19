@@ -1,11 +1,19 @@
 import Image from "next/image";
 import { getInitials } from "@/lib/utils";
+import { photoVariantUrl, type PhotoThumbnailWidth } from "@/lib/photo-variants";
 
 interface ApplicantAvatarProps {
   firstName: string;
   lastName: string;
   photoUrl?: string;
   size?: number;
+  /**
+   * Which stored thumbnail to request. Lists, cards and avatars take the 128px
+   * one; the larger avatars on detail pages pass 600.
+   */
+  thumbnailWidth?: PhotoThumbnailWidth;
+  /** Pass "eager" for an avatar that is above the fold on first paint. */
+  loading?: "lazy" | "eager";
   className?: string;
 }
 
@@ -14,6 +22,8 @@ export function ApplicantAvatar({
   lastName,
   photoUrl,
   size = 32,
+  thumbnailWidth = 128,
+  loading = "lazy",
   className,
 }: ApplicantAvatarProps) {
   return (
@@ -23,12 +33,17 @@ export function ApplicantAvatar({
     >
       {photoUrl ? (
         <Image
-          src={photoUrl}
+          src={photoVariantUrl(photoUrl, thumbnailWidth) ?? photoUrl}
           alt={`${firstName} ${lastName}`}
-          fill
+          // Fixed intrinsic size, so the row keeps its height before the photo
+          // arrives. `unoptimized` because /api/files needs the staff session
+          // cookie, which Next's image optimiser does not send; the stored
+          // thumbnail is the optimisation.
+          width={size}
+          height={size}
           unoptimized
-          className="object-cover object-top"
-          sizes={`${size}px`}
+          loading={loading}
+          className="absolute inset-0 h-full w-full object-cover object-top"
         />
       ) : (
         <span
