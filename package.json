@@ -2,6 +2,7 @@
   "name": "student-center",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@11.19.0",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -11,9 +12,9 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx src/scripts/seed.ts",
-    "desktop": "npm --prefix electron run desktop",
-    "desktop:win": "npm --prefix electron run desktop:win",
-    "desktop:mac": "npm --prefix electron run desktop:mac"
+    "desktop": "pnpm --filter wahome-foundation-student-center-desktop run desktop",
+    "desktop:win": "pnpm --filter wahome-foundation-student-center-desktop run desktop:win",
+    "desktop:mac": "pnpm --filter wahome-foundation-student-center-desktop run desktop:mac"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.12",

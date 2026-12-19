@@ -1,5 +1,10 @@
+packages:
+  - .
+  - electron
+
 allowBuilds:
   '@firebase/util': true
+  electron: true
   electron-winstaller: true
   esbuild: true
   protobufjs: true
