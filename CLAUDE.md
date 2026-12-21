@@ -171,7 +171,7 @@ Implemented in `src/lib/scoring.ts`, with the weighted recompute in
 Each of four criteria is scored 0–100, then combined into a single
 `total_score` using percentage weights:
 
-- **Child status** — Double Orphan 100, Single Orphan 75, Child of Disabled
+- **Family situation** — Double Orphan 100, Single Orphan 75, Child of Disabled
   Parent 60, Raised by Guardian 50, Both Parents Present 30.
 - **Academic merit (CBC)** — Exceeds Expectation (EE) 100, Meets Expectation
   (ME) 70, Approaches Expectation (AE) 45, Below Expectation (BE) 20.
@@ -181,7 +181,7 @@ Each of four criteria is scored 0–100, then combined into a single
   flags are chronically ill family member, distance to school, heavy household
   chores, and no clean water.
 
-Default weights are **40 / 30 / 20 / 10** (child status / academic / character /
+Default weights are **40 / 30 / 20 / 10** (family situation / academic / character /
 hardship). They are stored in the `settings` document and are adjustable on the
 Scoring tab of the **Programme & scoring** sheet on the Applicants page, where
 they must add up to 100%. Recomputing every applicant's score is offered there

@@ -97,7 +97,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
 
   const scoreDimensions = [
     {
-      label: "Child status",
+      label: "Family situation",
       weight: "40%",
       score: CHILD_STATUS_SCORES[app.childStatus] ?? 0,
     },
@@ -263,7 +263,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Child status</span>
+                    <span className="text-muted-foreground">Family situation</span>
                     <span className="font-semibold text-right">{CHILD_STATUS_LABELS[app.childStatus] ?? "—"}</span>
                   </div>
                   <div className="flex justify-between text-sm">

@@ -259,13 +259,13 @@ export default function NewApplicantPage() {
           <Card>
             <CardHeader>
               <CardTitle>Family & Guardian</CardTitle>
-              <CardDescription>Child status and guardian contact details.</CardDescription>
+              <CardDescription>Family situation and guardian contact details.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="child-status">Child status *</Label>
+                <Label htmlFor="child-status">Family situation *</Label>
                 <Select value={form.childStatus} onValueChange={(v) => set("childStatus", v)}>
-                  <SelectTrigger id="child-status"><SelectValue placeholder="Select child status" /></SelectTrigger>
+                  <SelectTrigger id="child-status"><SelectValue placeholder="Select family situation" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="double_orphan">Double Orphan (Both Parents Deceased)</SelectItem>
                     <SelectItem value="single_orphan">Single Orphan (One Parent Deceased)</SelectItem>
@@ -388,7 +388,7 @@ export default function NewApplicantPage() {
                   <p className="font-medium">{form.location || "—"}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Child status</p>
+                  <p className="text-xs text-muted-foreground">Family situation</p>
                   <p className="font-medium">{form.childStatus ? CHILD_STATUS_LABELS[form.childStatus] : "—"}</p>
                 </div>
                 <div>

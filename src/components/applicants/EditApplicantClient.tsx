@@ -227,7 +227,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
           <CardHeader><CardTitle>Family &amp; Status</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="child-status">Child status</Label>
+              <Label htmlFor="child-status">Family situation</Label>
               <Select value={form.childStatus} onValueChange={(v) => set("childStatus", v)}>
                 <SelectTrigger id="child-status"><SelectValue /></SelectTrigger>
                 <SelectContent>

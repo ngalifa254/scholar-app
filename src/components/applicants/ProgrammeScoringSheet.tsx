@@ -23,7 +23,7 @@ import type { AppSettings } from "@/types";
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 const WEIGHT_FIELDS = [
-  { key: "scoringChildStatus" as const, label: "Child status", desc: "Orphan/guardian background" },
+  { key: "scoringChildStatus" as const, label: "Family situation", desc: "Orphan/guardian background" },
   { key: "scoringAcademic" as const, label: "Academic merit (CBC)", desc: "EE / ME / AE / BE level" },
   { key: "scoringCharacter" as const, label: "Character & Leadership", desc: "Excellent to below average" },
   { key: "scoringHardship" as const, label: "Hardship indicators", desc: "Number of hardship factors" },

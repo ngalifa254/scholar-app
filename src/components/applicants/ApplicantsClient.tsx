@@ -393,7 +393,7 @@ export default function ApplicantsClient({
                   School <SortIcon col="institution" />
                 </button>
               </TableHead>
-              <TableHead className="hidden lg:table-cell">Child status</TableHead>
+              <TableHead className="hidden lg:table-cell">Family situation</TableHead>
               <TableHead className="hidden lg:table-cell">CBC level</TableHead>
               <TableHead
                 aria-sort={sort.key === "totalScore" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
@@ -636,7 +636,7 @@ export default function ApplicantsClient({
                 <div><p className="text-xs text-muted-foreground">Program</p><p className="mt-1 font-medium">{detailTarget.program}</p></div>
                 <div><p className="text-xs text-muted-foreground">Year of study</p><p className="mt-1 font-medium">{detailTarget.yearOfStudy}</p></div>
                 <div><p className="text-xs text-muted-foreground">Applied</p><p className="mt-1 font-medium">{formatDate(detailTarget.appliedDate)}</p></div>
-                <div><p className="text-xs text-muted-foreground">Child status</p><p className="mt-1 font-medium">{CHILD_STATUS_LABELS[detailTarget.childStatus] ?? detailTarget.childStatus}</p></div>
+                <div><p className="text-xs text-muted-foreground">Family situation</p><p className="mt-1 font-medium">{CHILD_STATUS_LABELS[detailTarget.childStatus] ?? detailTarget.childStatus}</p></div>
                 <div><p className="text-xs text-muted-foreground">Academic merit</p><p className="mt-1 font-medium">{ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}</p></div>
                 <div><p className="text-xs text-muted-foreground">Guardian</p><p className="mt-1 font-medium">{detailTarget.guardianName || "—"}</p></div>
                 <div><p className="text-xs text-muted-foreground">Guardian contact</p><p className="mt-1 font-medium">{detailTarget.guardianContact || "—"}</p></div>
