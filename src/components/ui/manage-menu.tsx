@@ -9,10 +9,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 /**
- * The one record-level action control shared by the three detail pages: a
- * primary "Manage" button opening a Radix menu, which brings the keyboard and
- * screen-reader behaviour with it (arrow keys, type-ahead, Escape, focus
- * return).
+ * A record-level action control for a detail page: a primary "Manage" button
+ * opening a Radix menu, which brings the keyboard and screen-reader behaviour
+ * with it (arrow keys, type-ahead, Escape, focus return).
+ *
+ * Use it only where a page has two or more record actions. With one action a
+ * menu costs a click and hides the thing behind a word that does not name it,
+ * so a plain button saying what it does is better: that is why the applicant
+ * and past beneficiary pages keep a single Edit button, and only the scholar
+ * page (Edit, Archive, Remove from program) uses this.
  *
  * `modal={false}` is deliberate. Several items open a confirmation dialog, and
  * a modal menu locks pointer events on the body while it closes; when the
