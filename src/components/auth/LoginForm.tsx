@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getFirebaseAuth } from "@/lib/firebase-client";
 import { Button } from "@/components/ui/button";
@@ -30,11 +31,14 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"signin" | "reset">("signin");
   const [resetNotice, setResetNotice] = useState("");
+  // Never starts visible: a reload, a mode switch and every sign-in attempt hide it again.
+  const [showPassword, setShowPassword] = useState(false);
 
   function switchMode(next: "signin" | "reset") {
     setMode(next);
     setError("");
     setResetNotice("");
+    setShowPassword(false);
   }
 
   async function handleReset(email: string) {
@@ -106,6 +110,7 @@ export default function LoginForm() {
       }
     } finally {
       setBusy(false);
+      setShowPassword(false);
     }
   }
 
@@ -129,7 +134,26 @@ export default function LoginForm() {
               Forgot password?
             </button>
           </div>
-          <Input id="password" name="password" type="password" autoComplete="current-password" required />
+          <div className="relative">
+            <Input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              className="pr-10"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((shown) => !shown)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              aria-controls="password"
+              className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
         </div>}
         {resetNotice && <p role="status" className="rounded-md bg-leaf-soft px-4 py-2.5 text-sm">{resetNotice}</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
