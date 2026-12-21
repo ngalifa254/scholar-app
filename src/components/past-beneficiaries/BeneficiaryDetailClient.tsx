@@ -5,6 +5,8 @@ import { ArrowLeft, Pencil, ExternalLink, FileText, Clock3 } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { ManageMenu } from "@/components/ui/manage-menu";
 import type { PastBeneficiary, BeneficiaryStatus } from "@/types";
 
 const STATUS_CONFIG: Record<BeneficiaryStatus, { label: string; className: string }> = {
@@ -26,11 +28,13 @@ export default function BeneficiaryDetailClient({ beneficiary: b }: Props) {
             <ArrowLeft className="w-4 h-4" /> Past beneficiaries
           </Link>
         </Button>
-        <Button asChild>
-          <Link href={`/past-beneficiaries/${b.id}/edit`} className="flex items-center gap-1.5">
-            <Pencil className="w-4 h-4" /> Edit
-          </Link>
-        </Button>
+        <ManageMenu label="Manage past beneficiary">
+          <DropdownMenuItem asChild>
+            <Link href={`/past-beneficiaries/${b.id}/edit`}>
+              <Pencil className="w-4 h-4" /> Edit
+            </Link>
+          </DropdownMenuItem>
+        </ManageMenu>
       </div>
 
       <ProfileBand

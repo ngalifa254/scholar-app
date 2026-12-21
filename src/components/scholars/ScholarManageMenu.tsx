@@ -1,19 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Loader2, RotateCcw, UserRoundX } from "lucide-react";
+import { Archive, Loader2, Pencil, RotateCcw, UserRoundX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { ManageMenu } from "@/components/ui/manage-menu";
 import { updateScholarProgramStatus } from "@/lib/actions";
 import type { Scholar, ScholarStatus } from "@/types";
 
 interface Props {
   scholar: Scholar;
-  compact?: boolean;
 }
 
-export default function ScholarProgramActions({ scholar, compact = false }: Props) {
+export default function ScholarManageMenu({ scholar }: Props) {
   const router = useRouter();
   const [pendingStatus, setPendingStatus] = useState<ScholarStatus | null>(null);
   const [saving, setSaving] = useState(false);
@@ -45,22 +47,35 @@ export default function ScholarProgramActions({ scholar, compact = false }: Prop
 
   return (
     <>
-      <div className={`flex flex-wrap gap-2 ${compact ? "" : "items-center"}`}>
+      <ManageMenu label="Manage scholar">
+        <DropdownMenuItem asChild>
+          <Link href={`/scholars/${scholar.id}/edit`}>
+            <Pencil className="h-4 w-4" /> Edit
+          </Link>
+        </DropdownMenuItem>
+        {/* A scholar already out of the programme can only come back to it. */}
         {isRemoved || isArchived ? (
-          <Button type="button" variant="outline" size={compact ? "sm" : "default"} onClick={() => setPendingStatus("active")} className="gap-1.5">
-            <RotateCcw className="h-4 w-4" /> Restore to active
-          </Button>
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setPendingStatus("active")}>
+              <RotateCcw className="h-4 w-4" /> Restore to active
+            </DropdownMenuItem>
+          </>
         ) : (
           <>
-            <Button type="button" variant="outline" size={compact ? "sm" : "default"} onClick={() => setPendingStatus("archived")} className="gap-1.5">
+            <DropdownMenuItem onSelect={() => setPendingStatus("archived")}>
               <Archive className="h-4 w-4" /> Archive
-            </Button>
-            <Button type="button" variant="outline" size={compact ? "sm" : "default"} onClick={() => setPendingStatus("withdrawn")} className="gap-1.5 text-destructive hover:text-destructive">
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={() => setPendingStatus("withdrawn")}
+              className="text-destructive focus:text-destructive"
+            >
               <UserRoundX className="h-4 w-4" /> Remove from program
-            </Button>
+            </DropdownMenuItem>
           </>
         )}
-      </div>
+      </ManageMenu>
 
       <Dialog open={!!pendingStatus} onOpenChange={(open) => { if (!open && !saving) { setPendingStatus(null); setError(null); } }}>
         <DialogContent>

@@ -17,6 +17,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { ManageMenu } from "@/components/ui/manage-menu";
 import {
   getStatusConfig,
   getScoreColor,
@@ -128,12 +130,13 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
             All applicants
           </Link>
         </Button>
-        <Button asChild>
-          <Link href={`/applicants/${app.id}/edit`} className="flex items-center gap-1.5">
-            <Pencil className="w-4 h-4" />
-            Edit
-          </Link>
-        </Button>
+        <ManageMenu label="Manage applicant">
+          <DropdownMenuItem asChild>
+            <Link href={`/applicants/${app.id}/edit`}>
+              <Pencil className="w-4 h-4" /> Edit
+            </Link>
+          </DropdownMenuItem>
+        </ManageMenu>
       </div>
 
       {/* Hero Card */}

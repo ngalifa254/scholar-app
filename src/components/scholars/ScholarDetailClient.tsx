@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Pencil,
   Upload,
   Loader2,
   ExternalLink,
@@ -13,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
 import ScholarDocuments from "@/components/scholars/ScholarDocuments";
-import ScholarProgramActions from "@/components/scholars/ScholarProgramActions";
+import ScholarManageMenu from "@/components/scholars/ScholarManageMenu";
 import { uploadScholarReportCard } from "@/lib/actions";
 import type { Scholar, ScholarStatus } from "@/types";
 
@@ -75,14 +74,7 @@ export default function ScholarDetailClient({ scholar }: Props) {
             <ArrowLeft className="w-4 h-4" /> Scholars
           </Link>
         </Button>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <ScholarProgramActions scholar={scholar} compact />
-          <Button asChild>
-            <Link href={`/scholars/${scholar.id}/edit`} className="flex items-center gap-1.5">
-              <Pencil className="w-4 h-4" /> Edit
-            </Link>
-          </Button>
-        </div>
+        <ScholarManageMenu scholar={scholar} />
       </div>
 
       <ProfileBand
