@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Search,
   FileText,
   Plus,
   MoreHorizontal,
@@ -23,7 +22,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Table,
@@ -249,17 +248,13 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
 
       <p className="text-sm text-muted-foreground -mt-3">{currentFolder?.description}</p>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={folderSearch}
-            onChange={(event) => setFolderSearch(event.target.value)}
-            placeholder={view === "submissions" ? "Search people and documents…" : "Search this folder…"}
-            className="pl-9"
-            aria-label="Search current folder"
-          />
-        </div>
+      <ListToolbar>
+        <ListSearch
+          value={folderSearch}
+          onChange={setFolderSearch}
+          placeholder={view === "submissions" ? "Search people and documents…" : "Search this folder…"}
+          label="Search current folder"
+        />
         {!isSpecial && (
           <Select value={formStatusFilter} onValueChange={(value) => setFormStatusFilter(value as FormTemplate["status"] | "all")}>
             <SelectTrigger aria-label="Filter by status" className="w-full sm:w-40"><SelectValue placeholder="Status" /></SelectTrigger>
@@ -271,7 +266,7 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
             </SelectContent>
           </Select>
         )}
-      </div>
+      </ListToolbar>
 
       {/* ── REPORT CARDS FOLDER ─────────────────────────────────────────────── */}
       {view === "report_cards" && (

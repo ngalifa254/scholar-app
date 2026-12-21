@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
-  Search,
   UserPlus,
   ChevronUp,
   ChevronDown,
@@ -15,7 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import {
   Select,
   SelectContent,
@@ -235,18 +234,13 @@ export default function BeneficiariesClient({
       </div>
 
       {/* Filters */}
-      <div
-        className="flex flex-wrap gap-3"
-      >
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by name, school, or institution…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+      <ListToolbar>
+        <ListSearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name, school, or institution…"
+          label="Search past beneficiaries"
+        />
         <Select
           value={statusFilter}
           onValueChange={(v) => setStatusFilter(v as BeneficiaryStatus | "all")}
@@ -261,7 +255,7 @@ export default function BeneficiariesClient({
             <SelectItem value="other">Other</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </ListToolbar>
 
       {/* Table */}
       <div

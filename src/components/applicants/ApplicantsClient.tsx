@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import {
-  Search,
   UserPlus,
   ChevronUp,
   ChevronDown,
@@ -17,7 +16,7 @@ import {
   Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import {
   Select,
   SelectContent,
@@ -317,18 +316,13 @@ export default function ApplicantsClient({
       {clearNotice && <p role="status" className="text-sm text-muted-foreground">{clearNotice}</p>}
 
       {/* Filters */}
-      <div
-        className="flex flex-wrap gap-3"
-      >
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Search applicants..."
-            className="pl-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+      <ListToolbar>
+        <ListSearch
+          value={search}
+          onChange={setSearch}
+          placeholder="Search applicants..."
+          label="Search applicants"
+        />
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as ApplicantStatus | "all")}>
           <SelectTrigger aria-label="Filter by status" className="w-[150px]">
             <SelectValue placeholder="Status" />
@@ -353,7 +347,7 @@ export default function ApplicantsClient({
             <SelectItem value="be">Below Expectation</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </ListToolbar>
 
       {/* Table */}
       <div

@@ -170,7 +170,7 @@ function ClassPhoto({ scholars }: { scholars: Scholar[] }) {
                   loading="eager"
                   className="h-52 xl:h-64"
                 />
-                <span className="block px-5 pt-3">
+                <span className="block px-3 pt-3 text-center">
                   <span className="block font-heading text-lg font-bold leading-snug underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-current">
                     {scholar.firstName} {scholar.lastName}
                   </span>
@@ -190,7 +190,7 @@ function ClassPhoto({ scholars }: { scholars: Scholar[] }) {
           ))}
         </ul>
       </div>
-      <p className="mt-4 px-5 sm:px-8 lg:px-10">
+      <p className="mt-10 px-5 sm:px-8 lg:px-10">
         <Link href="/scholars" className={TEXT_LINK}>
           {scholars.length > PHOTO_LIMIT ? `See all ${scholars.length} scholars` : "Open scholar list"}
         </Link>
