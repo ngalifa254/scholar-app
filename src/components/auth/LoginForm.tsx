@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, type User } from "firebase/auth";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getFirebaseAuth } from "@/lib/firebase-client";
@@ -25,6 +25,18 @@ function formatError(cause: unknown) {
   return `UNKNOWN_ERROR: ${String(cause)}`;
 }
 
+/**
+ * What the page is doing before it shows anything.
+ *
+ *  - `checking`: asking Firebase whether a session was restored. Brief, and
+ *    shows a neutral line rather than the form, so the form does not flash up
+ *    for staff who are about to be signed in automatically.
+ *  - `handoff`: a user was found; exchanging their ID token for a session.
+ *  - `form`: no user, or the hand-off was refused. The form is the fallback for
+ *    every failure, so a refusal is never a dead end.
+ */
+type Phase = "checking" | "handoff" | "form";
+
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,6 +46,104 @@ export default function LoginForm() {
   const [resetNotice, setResetNotice] = useState("");
   // Never starts visible: a reload, a mode switch and every sign-in attempt hide it again.
   const [showPassword, setShowPassword] = useState(false);
+  const [phase, setPhase] = useState<Phase>("checking");
+  // One automatic attempt per mount, whatever happens. Without this a refusal
+  // would re-trigger the effect and the page would retry for ever: the Firebase
+  // user is still signed in after a refusal, because signing them out here
+  // would sign them out of the website's admin dashboard too.
+  const handoffAttempted = useRef(false);
+
+  /** Where to go once a session exists. Only in-app paths, never an absolute URL. */
+  const destination = useCallback(() => {
+    const next = searchParams.get("next");
+    return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+  }, [searchParams]);
+
+  /**
+   * Exchanges a signed-in Firebase user's ID token for the `__session` cookie.
+   * Returns a refusal code, or null when the session was created.
+   */
+  const createSession = useCallback(async (user: User) => {
+    const idToken = await user.getIdToken(true);
+    const response = await fetch(withBasePath("/api/auth/session"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken }),
+    });
+    if (response.ok) return null;
+    const result = await response.json().catch(() => null);
+    const code = typeof result?.code === "string" ? result.code : `HTTP_${response.status}`;
+    const message = typeof result?.error === "string" ? result.error : response.statusText;
+    return `${code}: ${message}`;
+  }, []);
+
+  // The automatic hand-off. Staff signed in to the website's admin dashboard at
+  // wahomefoundation.com share this origin, and therefore this Firebase Auth
+  // session, so they should not have to type their password a second time.
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+
+    // Set up inside a nested function: a `setPhase` in the effect body itself
+    // would be a synchronous cascading render, which lint rightly refuses.
+    void (async () => {
+      let auth;
+      try {
+        auth = getFirebaseAuth();
+      } catch {
+        // No Firebase configuration in the browser: nothing to hand off from.
+        handoffAttempted.current = true;
+        if (active) setPhase("form");
+        return;
+      }
+      if (!active) return;
+
+      unsubscribe = onAuthStateChanged(
+        auth,
+        (user) => {
+          // Only the first answer matters; later ones are this component's own
+          // sign-in, or a sign-out elsewhere, and must not start a second run.
+          if (!active || handoffAttempted.current) return;
+          handoffAttempted.current = true;
+
+          if (!user) {
+            setPhase("form");
+            return;
+          }
+
+          setPhase("handoff");
+          createSession(user)
+            .then((refusal) => {
+              if (!active) return;
+              if (refusal) {
+                // Deliberately no signOut: on the shared origin it would sign
+                // the person out of the website's admin dashboard as well.
+                setError(refusal);
+                setPhase("form");
+                return;
+              }
+              router.replace(destination());
+              router.refresh();
+            })
+            .catch((cause) => {
+              if (!active) return;
+              setError(formatError(cause));
+              setPhase("form");
+            });
+        },
+        () => {
+          if (!active) return;
+          handoffAttempted.current = true;
+          setPhase("form");
+        }
+      );
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [createSession, destination, router]);
 
   function switchMode(next: "signin" | "reset") {
     setMode(next);
@@ -72,47 +182,38 @@ export default function LoginForm() {
     setError("");
 
     try {
-      const auth = getFirebaseAuth();
       const credential = await signInWithEmailAndPassword(
-        auth,
+        getFirebaseAuth(),
         String(formData.get("email") ?? "").trim(),
         String(formData.get("password") ?? "")
       );
-      const idToken = await credential.user.getIdToken(true);
-      const response = await fetch(withBasePath("/api/auth/session"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-      });
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        const code = typeof result?.code === "string" ? result.code : `HTTP_${response.status}`;
-        const message = typeof result?.error === "string" ? result.error : response.statusText;
-        setError(`${code}: ${message}`);
-        try {
-          await signOut(auth);
-        } catch {
-          // Keep the session creation failure visible to the user.
-        }
+      const refusal = await createSession(credential.user);
+      if (refusal) {
+        // The Firebase sign-in itself succeeded, so the session stays: this
+        // origin's Firebase session is shared with the website's admin
+        // dashboard, and signing out here would end that one too.
+        setError(refusal);
         return;
       }
 
-      await signOut(auth);
-      const next = searchParams.get("next");
-      router.replace(next?.startsWith("/") && !next.startsWith("//") ? next : "/");
+      router.replace(destination());
       router.refresh();
     } catch (cause) {
       setError(formatError(cause));
-      try {
-        await signOut(getFirebaseAuth());
-      } catch {
-        // Firebase configuration may be missing during initial setup.
-      }
     } finally {
       setBusy(false);
       setShowPassword(false);
     }
+  }
+
+  if (phase !== "form") {
+    return (
+      <div className="w-full max-w-sm">
+        <p role="status" className="text-sm text-muted-foreground">
+          {phase === "handoff" ? "Signing you in…" : "Loading sign in…"}
+        </p>
+      </div>
+    );
   }
 
   return (

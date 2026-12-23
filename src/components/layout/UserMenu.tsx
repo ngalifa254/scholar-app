@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut, Users } from "lucide-react";
+import { signOut } from "firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase-client";
 import { withBasePath } from "@/lib/base-path";
 import {
   DropdownMenu,
@@ -42,11 +44,34 @@ export function UserMenu({ user }: { user: SignedInUser }) {
   const [signingOut, setSigningOut] = useState(false);
   const name = user.displayName.trim() || user.email;
 
+  /**
+   * Ends both halves of being signed in: the `__session` cookie this app runs
+   * on, and the Firebase Auth session in the browser.
+   *
+   * The Firebase session is shared with the website's admin dashboard, because
+   * both apps are served from wahomefoundation.com, so signing out here signs
+   * the person out of the dashboard as well. That is the intended behaviour —
+   * leaving it behind would mean "Sign out" visibly signed you out while the
+   * automatic hand-off on /login silently signed you straight back in.
+   *
+   * The cookie goes first. If Firebase sign-out fails the session is already
+   * gone, which is the half that guards this app's data; the reverse order
+   * could leave the cookie live with no way to reach this menu again.
+   */
   async function handleSignOut() {
     setSigningOut(true);
-    await fetch(withBasePath("/api/auth/session"), { method: "DELETE" });
-    router.replace("/login");
-    router.refresh();
+    try {
+      await fetch(withBasePath("/api/auth/session"), { method: "DELETE" });
+    } finally {
+      try {
+        await signOut(getFirebaseAuth());
+      } catch {
+        // Nothing to undo: the session cookie is already cleared, and the
+        // Firebase session expires on its own.
+      }
+      router.replace("/login");
+      router.refresh();
+    }
   }
 
   return (
@@ -82,6 +107,9 @@ export function UserMenu({ user }: { user: SignedInUser }) {
           <LogOut aria-hidden="true" className="h-4 w-4" />
           {signingOut ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
+        <p className="px-2 pb-1.5 pt-0.5 text-xs text-muted-foreground">
+          Signs you out of the website admin too.
+        </p>
       </DropdownMenuContent>
     </DropdownMenu>
   );
