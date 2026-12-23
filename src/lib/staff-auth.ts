@@ -1,14 +1,14 @@
 import "server-only";
 
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getStaffFirestore } from "./firebase-rest";
 import {
   STAFF_SESSION_COOKIE,
   STAFF_SESSION_MAX_AGE_SECONDS,
   createStaffSessionToken,
-  verifyStaffSessionToken,
+  verifyStaffSessionCookies,
   type StaffSessionClaims,
 } from "./session-cookie";
 import { isStaffRole, type StaffRole } from "./team-rules";
@@ -17,7 +17,6 @@ export {
   STAFF_SESSION_COOKIE,
   STAFF_SESSION_MAX_AGE_SECONDS,
   createStaffSessionToken,
-  verifyStaffSessionToken,
 };
 
 export type StaffSession = StaffSessionClaims & {
@@ -53,11 +52,12 @@ export async function resolveStaffAccess(uid: string): Promise<StaffAccess | nul
 
 // Cached per request, so one page load checks the team list once.
 export const getStaffSession = cache(async (): Promise<StaffSession | null> => {
-  const token = (await cookies()).get(STAFF_SESSION_COOKIE)?.value;
-  if (!token) return null;
-
-  const claims = await verifyStaffSessionToken(token);
-  if (!claims) return null;
+  // From the raw header, because `cookies()` collapses a repeated name to the
+  // last value in it and the browser sends the stale, shorter-path cookie last.
+  // See `verifyStaffSessionCookies`.
+  const result = await verifyStaffSessionCookies((await headers()).get("cookie"));
+  if (!result.ok) return null;
+  const claims = result.claims;
 
   // Checked on every request so that removing someone ends their session.
   const access = await resolveStaffAccess(claims.uid);
