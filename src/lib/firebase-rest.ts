@@ -381,6 +381,31 @@ export async function getAuthEmails(uids: string[]) {
   return emails;
 }
 
+/**
+ * The account facts a revocation check needs: whether the account is disabled,
+ * and the instant before which its tokens are no longer valid.
+ *
+ * `validSince` moves forward when a password changes or when sessions are
+ * revoked, and Identity Toolkit reports it as seconds in a string. A missing
+ * value means "never revoked", which is 0.
+ */
+export async function getAuthUserSecurityState(uid: string) {
+  const response = await googleRequest(authAccountsUrl(":lookup"), {
+    method: "POST",
+    body: JSON.stringify({ localId: [uid] }),
+  });
+  const result = await response.json() as {
+    users?: Array<{ localId: string; disabled?: boolean; validSince?: string }>;
+  };
+  const user = result.users?.[0];
+  if (!user) return null;
+  const validSince = Number(user.validSince ?? 0);
+  return {
+    disabled: user.disabled === true,
+    validSince: Number.isFinite(validSince) ? validSince : 0,
+  };
+}
+
 /** Creates a sign-in account without a password. Returns its uid. */
 export async function createAuthUser(user: { email: string; displayName: string }) {
   const response = await googleRequest(authAccountsUrl(), {

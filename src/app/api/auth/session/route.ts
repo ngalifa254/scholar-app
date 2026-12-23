@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyFirebaseIdToken } from "@/lib/firebase-token";
+import { checkIdTokenNotRevoked, verifyFirebaseIdToken } from "@/lib/firebase-token";
 import { isAllowedOrigin } from "@/lib/request-origin";
 import { BASE_PATH } from "@/lib/base-path";
 import {
@@ -20,28 +20,74 @@ export const runtime = "nodejs";
  */
 const SESSION_COOKIE_PATH = BASE_PATH || "/";
 
+/**
+ * How long after someone actually authenticated this route will still mint a
+ * session from their ID token.
+ *
+ * It was five minutes, which assumed the only way here was the sign-in form a
+ * moment earlier. The Student Center now shares the origin
+ * `wahomefoundation.com` and therefore the Firebase Auth browser session with
+ * the website's admin dashboard, so staff arrive already signed in, having
+ * authenticated whenever they started their shift. At five minutes every one of
+ * those arrivals was refused with AUTHENTICATION_TOO_OLD.
+ *
+ * Twelve hours covers a working day without making the window open-ended. The
+ * freshness check was never the access check: `verifyFirebaseIdToken` proves
+ * Google signed the token, `checkIdTokenNotRevoked` proves the account is not
+ * disabled and its sessions were not revoked, and `resolveStaffAccess` proves
+ * the person is still on the team. All three still run, on every call.
+ */
+const MAX_AUTH_AGE_SECONDS = 12 * 60 * 60;
+
+/** Clock skew allowed on a token that claims to have been minted in the future. */
+const MAX_AUTH_SKEW_SECONDS = 60;
+
+/**
+ * Refuses with a code, and logs the code.
+ *
+ * Codes only: never the token, the uid, the email or the claims. Without the
+ * log a refusal is invisible on the server, and every one of them looks the
+ * same to the browser, which is deliberate — the caller is told to sign in,
+ * not which of the checks it failed.
+ */
+function refuse(code: string, error: string, status: number) {
+  console.warn(`[api/auth/session] refused (${code})`);
+  return NextResponse.json({ code, error }, { status });
+}
+
 export async function POST(request: NextRequest) {
   try {
     if (!isAllowedOrigin(request)) {
-      return NextResponse.json({ code: "INVALID_REQUEST_ORIGIN", error: "Invalid request origin." }, { status: 403 });
+      return refuse("INVALID_REQUEST_ORIGIN", "Invalid request origin.", 403);
     }
 
     const body = await request.json();
     if (typeof body?.idToken !== "string" || body.idToken.length > 10_000) {
-      return NextResponse.json({ code: "MISSING_SIGN_IN_TOKEN", error: "Sign-in token is missing." }, { status: 400 });
+      return refuse("MISSING_SIGN_IN_TOKEN", "Sign-in token is missing.", 400);
     }
 
     const { payload, uid } = await verifyFirebaseIdToken(body.idToken);
+    const now = Date.now() / 1000;
     const authTime = Number(payload.auth_time ?? 0);
-    if (!Number.isFinite(authTime) || Date.now() / 1000 - authTime > 5 * 60 || authTime > Date.now() / 1000 + 60) {
-      return NextResponse.json({ code: "AUTHENTICATION_TOO_OLD", error: "Please sign in again." }, { status: 401 });
+    if (
+      !Number.isFinite(authTime) ||
+      now - authTime > MAX_AUTH_AGE_SECONDS ||
+      authTime > now + MAX_AUTH_SKEW_SECONDS
+    ) {
+      return refuse("AUTHENTICATION_TOO_OLD", "Please sign in again.", 401);
     }
+
+    // Disabled accounts and revoked sessions, which a valid signature cannot
+    // rule out. It matters more now the window above is twelve hours: this is
+    // what stops a token minted before a revocation from still being spent.
+    const revoked = await checkIdTokenNotRevoked(uid, authTime);
+    if (revoked) {
+      return refuse(revoked, "Please sign in again.", 401);
+    }
+
     const email = typeof payload.email === "string" ? payload.email : undefined;
     if (!email || !(await resolveStaffAccess(uid))) {
-      return NextResponse.json({
-        code: "STAFF_ACCESS_DENIED",
-        error: "This account is not authorized for Student Center.",
-      }, { status: 403 });
+      return refuse("STAFF_ACCESS_DENIED", "This account is not authorized for Student Center.", 403);
     }
 
     const sessionCookie = await createStaffSessionToken({
@@ -72,7 +118,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     if (!isAllowedOrigin(request)) {
-      return NextResponse.json({ code: "INVALID_REQUEST_ORIGIN", error: "Invalid request origin." }, { status: 403 });
+      return refuse("INVALID_REQUEST_ORIGIN", "Invalid request origin.", 403);
     }
 
     const response = NextResponse.json({ ok: true });
