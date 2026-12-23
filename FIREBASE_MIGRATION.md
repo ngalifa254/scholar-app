@@ -3,8 +3,7 @@
 The Student Center uses Firebase Admin from Next.js server code. Firestore and
 Storage are not accessed directly from the browser; the live project rules deny
 direct client access. Server reads, writes, and file downloads require a valid
-Firebase session cookie and either an `admins` record or an email in
-`FIREBASE_STAFF_EMAILS`.
+Firebase session cookie and an `admins` record.
 
 ## Firebase Console settings
 
@@ -12,8 +11,9 @@ In the Firebase project you selected:
 
 1. Create the Cloud Firestore database and the default Cloud Storage bucket.
 2. Enable Email/Password under Authentication sign-in providers.
-3. Add staff accounts in Authentication. The email addresses must also be listed
-   in `FIREBASE_STAFF_EMAILS` in the server environment.
+3. Add staff accounts in Authentication. Each must also have a record in the
+   Firestore `admins` collection, which is what grants access: there is no
+   email allowlist. The `/team` screen creates both together.
 4. Do **not** deploy security rules from this repository. The project is shared
    with the Wahome Foundation website, rules are project-wide, and the website
    owns the live rules; deploying from here would replace them for the whole
@@ -26,6 +26,9 @@ In the Firebase project you selected:
    server environment. Never put it in a `NEXT_PUBLIC_` variable or a desktop build.
 6. Copy the Firebase Web App configuration into the `NEXT_PUBLIC_FIREBASE_*`
    variables in `.env.local` and the website's deployment environment.
+7. Create the `SESSION_SECRET` secret, which signs the `__session` cookie. It is
+   not the service-account key: see the command in `apphosting.yaml`. Sign-in
+   fails while it is unset.
 
 The existing Electron package opens the hosted website, so it uses the same
 website backend and staff login. It does not need a second Firebase database

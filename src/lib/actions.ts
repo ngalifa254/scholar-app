@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getStaffFirestore } from "./staff-firestore";
+import { getStaffSession } from "./staff-auth";
 import { privateFileUrl, uploadStaffFile, uploadStaffPhoto, deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { computeScore } from "./scoring";
+import { CLEAR_APPLICANTS_CONFIRMATION } from "./confirmations";
 import { isPhotoObjectPath } from "./photo-variants";
 import type { ApplicantStatus, AppSettings, ChildStatus, AcademicMerit, CharacterLeadership, ScholarStatus, BeneficiaryStatus, FormDocumentFolder } from "@/types";
 
@@ -123,7 +125,26 @@ export async function deleteApplicant(
   return {};
 }
 
-export async function clearApplicants(): Promise<{ deletedCount?: number; fileDeleteFailures?: number; error?: string }> {
+/**
+ * Deletes every applicant record and the files only they own.
+ *
+ * Superadmins only. The button is hidden for everyone else, and this re-checks,
+ * because a server action is a public endpoint. The typed confirmation is not a
+ * permission check — anyone calling this directly can type it too — it only
+ * stops the single most destructive action in the app from firing by accident.
+ */
+export async function clearApplicants(
+  confirmation: string
+): Promise<{ deletedCount?: number; fileDeleteFailures?: number; error?: string }> {
+  const session = await getStaffSession();
+  if (!session) return { error: "Sign in required." };
+  if (session.role !== "superadmin") {
+    return { error: "Only a superadmin can clear all applicants." };
+  }
+  if (confirmation !== CLEAR_APPLICANTS_CONFIRMATION) {
+    return { error: `Type ${CLEAR_APPLICANTS_CONFIRMATION} to confirm.` };
+  }
+
   const db = await getStaffFirestore();
   const [applicantsSnapshot, scholarsSnapshot] = await Promise.all([
     db.collection("applicants").get(),

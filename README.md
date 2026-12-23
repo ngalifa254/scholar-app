@@ -19,13 +19,18 @@ cp .env.example .env.local   # then fill in the values
 pnpm dev
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000/admin/scholarships> — the app is mounted under that
+path, in development as in production, so the root of the dev server is a 404.
 
 `.env.example` lists every variable the code reads, each with a note on what
 it is for. The six `NEXT_PUBLIC_FIREBASE_*` values come from the Firebase
 console (Project settings → Your apps). `FIREBASE_SERVICE_ACCOUNT_JSON` is a
 service-account key and must never be committed or put in a `NEXT_PUBLIC_`
-variable.
+variable. `SESSION_SECRET` signs the session cookie — generate a local one with
+`openssl rand -base64 48`; sign-in fails without it.
+
+Signing in needs a record in the Firestore `admins` collection for your account.
+There is no email allowlist.
 
 ## Commands
 
@@ -63,9 +68,15 @@ Pushing to `main` builds and deploys automatically: App Hosting installs with
 pnpm, runs `next build`, and serves the Next.js server.
 
 `apphosting.yaml` holds the runtime config and the environment. Only the public
-Firebase web config is a plain value there; `FIREBASE_SERVICE_ACCOUNT_JSON` and
-`FIREBASE_STAFF_EMAILS` are references to Cloud Secret Manager secrets set with
-`firebase apphosting:secrets:set`. Secret values never go in that file.
+Firebase web config and `ALLOWED_ORIGINS` are plain values there;
+`FIREBASE_SERVICE_ACCOUNT_JSON` and `SESSION_SECRET` are references to Cloud
+Secret Manager secrets set with `firebase apphosting:secrets:set`. Secret values
+never go in that file.
+
+The app is served to staff at **<https://wahomefoundation.com/admin/scholarships>**,
+through a Firebase Hosting rewrite that lives in the *website* repository and
+points that path prefix at this app's App Hosting backend. The matching
+`basePath` is set here, from `src/lib/base-path.ts`.
 
 ## How staff use it
 

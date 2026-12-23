@@ -16,6 +16,28 @@ requires a staff session.
 
 ## Architecture
 
+- **Mounted under `/admin/scholarships`.** The app is served inside the Wahome
+  Foundation website, at `https://wahomefoundation.com/admin/scholarships`,
+  through a Firebase Hosting rewrite pointing that prefix at this app's App
+  Hosting backend. `src/lib/base-path.ts` is the single source of truth:
+  `next.config.ts` imports `BASE_PATH` for its `basePath` setting, so the two
+  cannot disagree. It is a plain constant, not an environment variable, because
+  a missing variable at deploy time would silently unmount the app and serve
+  every link and asset from the website's root.
+
+  Next prefixes `<Link href>`, `useRouter().push/replace`, `redirect()` (in
+  pages and in server actions), everything under `/_next/*`, files in `public/`,
+  and the `<link rel="manifest">` tag. It does **not** prefix these, so they use
+  `withBasePath` by hand:
+
+  - `new URL(...)` in `src/proxy.ts`, which runs before routing
+  - `fetch("/api/auth/session")` in `LoginForm` and `UserMenu`
+  - `start_url`, `scope` and the icon `src` values *inside* the manifest body
+  - the `src` of a `next/image` pointing at a file in `public/` — Next prefixes
+    the `/_next/image` endpoint but leaves its `url=` parameter alone, so the
+    optimiser would look for the file at the website's root
+  - the `/api/files?path=…` URLs already stored in Firestore records
+
 - **Server-only data access.** Firestore and Storage are reached only from
   server code, through the hand-rolled REST client in `src/lib/firebase-rest.ts`
   (service-account JWT → Google access token → Firestore/Storage/Identity
@@ -26,7 +48,8 @@ requires a staff session.
   Auth client (`src/lib/firebase-client.ts`) and posts the ID token to
   `POST /api/auth/session`. That route verifies the token
   (`src/lib/firebase-token.ts`), checks staff access, and sets a `jose`-signed
-  HS256 session cookie named `__session`. `DELETE /api/auth/session` clears it.
+  HS256 session cookie named `__session`, keyed by `SESSION_SECRET` and scoped
+  to the base path. `DELETE /api/auth/session` clears it.
   Both methods first call `isAllowedOrigin` (`src/lib/request-origin.ts`), which
   exact-matches the browser's `Origin` header against `ALLOWED_ORIGINS`. App
   Hosting serves the app from Cloud Run, so `request.url` carries the internal
@@ -35,9 +58,21 @@ requires a staff session.
   variable unset (local development) the route falls back to comparing the
   request's own origin.
 - **Route protection.** `src/proxy.ts` (Next.js 16 proxy, formerly middleware)
-  redirects any request without a `__session` cookie to `/login?next=…`. It only
-  checks for the cookie's presence; the cookie is verified, and team membership
-  re-checked on every request, in `getStaffSession` in `src/lib/staff-auth.ts`.
+  **verifies** the `__session` cookie on every request — signature, issuer,
+  audience and expiry, through `verifyStaffSessionToken` in
+  `src/lib/session-cookie.ts` — and redirects anything that does not verify to
+  `/login?next=…`, clearing the cookie on the way out. It used to check only
+  that the cookie existed, which let any junk value reach the three
+  client-rendered "new record" pages, the ones that fetch nothing and so have no
+  server session check of their own. Whether the uid still has access is a
+  separate question, re-checked against `admins/{uid}` by `getStaffSession` in
+  `src/lib/staff-auth.ts`. `session-cookie.ts` is deliberately free of Firestore
+  imports so the proxy does not pull the REST client in.
+- **Session signing key.** `SESSION_SECRET`, a dedicated Secret Manager secret,
+  not the service-account JSON. A signing key and a Google credential have
+  different lifetimes: rotating the credential should not sign every member of
+  staff out. There is no default — sign-in fails outright if it is unset,
+  because a guessable key here would let anyone mint a staff session.
 - **Mutations** are server actions in `src/lib/actions.ts`,
   `src/lib/bulk-actions.ts` (multi-row status changes and deletes) and
   `src/lib/team-actions.ts`.
@@ -57,7 +92,10 @@ requires a staff session.
   applicant-photos/photos/<id>_600.webp   detail pages and the dashboard band
   ```
 
-  Records keep storing the original's `/api/files?path=…` URL. A caller asks
+  Records keep storing the original's root-relative `/api/files?path=…` URL,
+  from when the app was served at the root; the base path is added at read time
+  by `photoVariantUrl` and by `withBasePath` at the document links, so no stored
+  data has to change. A caller asks
   for a size by adding `&w=128` or `&w=600`, and the route resolves the
   thumbnail, falling back to the original when it is missing. Nothing about the
   data model changes, so photos uploaded before thumbnails existed keep working;
@@ -73,14 +111,23 @@ requires a staff session.
 
 - Hosted on **Firebase App Hosting**, Firebase project `wahome-foundation`.
 - `apphosting.yaml` holds the runtime config and the environment. Only the six
-  public `NEXT_PUBLIC_FIREBASE_*` web config values are plain values there. Both
-  `FIREBASE_SERVICE_ACCOUNT_JSON` and `FIREBASE_STAFF_EMAILS` are references to
-  Cloud Secret Manager secrets (`firebase apphosting:secrets:set`).
+  public `NEXT_PUBLIC_FIREBASE_*` web config values and `ALLOWED_ORIGINS` are
+  plain values there. Both `FIREBASE_SERVICE_ACCOUNT_JSON` and `SESSION_SECRET`
+  are references to Cloud Secret Manager secrets
+  (`firebase apphosting:secrets:set`).
+- **Served under `/admin/scholarships`** by a Firebase Hosting rewrite in the
+  **website** repository, which points that prefix at this app's App Hosting
+  backend. The rewrite is not configured from here. `ALLOWED_ORIGINS` therefore
+  lists the website's origins, since that is the `Origin` the browser sends, and
+  the `__session` cookie's path is the base path, so it is not sent with
+  requests to the rest of the site. The cookie name must stay `__session`:
+  Firebase Hosting forwards no other cookie to a backend.
 - Pushing to `main` deploys automatically. App Hosting installs with pnpm
   (because `pnpm-lock.yaml` is committed) and runs the default `next build`.
 - **Staff install Student Center from the browser.** Chrome/Edge "Install as
   app" is the recommended way to use it: `src/app/manifest.ts` (served at
-  `/manifest.webmanifest`) supplies the name, `standalone` display and the
+  `/admin/scholarships/manifest.webmanifest`) supplies the name, `standalone`
+  display, the `scope` that keeps the installed window inside the app, and the
   icons in `public/icon-*.png`, with `src/app/favicon.ico` and
   `src/app/apple-icon.png` for the tab and for Macs and iPhones. These assets
   are excluded from the `src/proxy.ts` matcher so the browser can fetch them
@@ -92,7 +139,7 @@ requires a staff session.
   still produce installers; it is only unsigned. It is a hardened browser window
   that loads the hosted site — same server, same login. It ships no Firebase
   credentials. `defaultUrl` in `electron/main.cjs` points at
-  `https://student-center--wahome-foundation.europe-west4.hosted.app`,
+  `https://student-center--wahome-foundation.europe-west4.hosted.app/admin/scholarships`,
   overridable with `SCHOLAR_APP_URL`; the window refuses to navigate off that
   origin. Installers are built with electron-builder and by the
   `Desktop builds` GitHub Actions workflow (Windows `.exe`, macOS `.dmg`),
@@ -117,10 +164,19 @@ requires a staff session.
   applicant and the scholar made from them share photo and document URLs.
 - `/team` checks `canManageTeam` on the server and redirects anyone else to
   the dashboard. The user menu hides the entry, but that is not the control.
-- `FIREBASE_STAFF_EMAILS` is a comma-separated **fallback allowlist**: those
-  accounts may sign in without an `admins` record, but get role `staff` and
-  cannot manage the team. In production it lives in Cloud Secret Manager, not in
-  `apphosting.yaml`.
+- **A record in `admins/{uid}` is the only way in.** There is no email
+  allowlist. `FIREBASE_STAFF_EMAILS` has been removed: it let access be granted
+  by editing an environment variable, outside the `/team` screen and whatever
+  audit trail it leaves, and an address taken off the team was still let in
+  until someone remembered to edit the variable too. Every admin may use the
+  Student Center; there is no per-person scholarships permission.
+- **Clear all applicants is superadmin-only**, like bulk delete: the button is
+  hidden for everyone else and `clearApplicants` re-checks the role. The dialog
+  also makes someone type `DELETE ALL`, which the action re-checks — not a
+  permission check, since a direct caller can type it too, but it stops the most
+  destructive action in the app from firing by accident. The phrase lives in
+  `src/lib/confirmations.ts`, because `src/lib/actions.ts` is a `"use server"`
+  module and those may export only async functions.
 - The live Firestore and Storage rules **deny all direct browser access**
   (`allow read, write: if false`). All access goes through the server.
   `firestore.rules.reference` and `storage.rules.reference` are reference

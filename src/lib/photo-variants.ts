@@ -17,6 +17,8 @@
  * Shared by server and browser code, so it must stay free of server imports.
  */
 
+import { withBasePath } from "./base-path";
+
 export const PHOTO_THUMBNAIL_WIDTHS = [128, 600] as const;
 
 export type PhotoThumbnailWidth = (typeof PHOTO_THUMBNAIL_WIDTHS)[number];
@@ -51,12 +53,20 @@ export function thumbnailObjectPaths(path: string) {
 }
 
 /**
- * Asks `GET /api/files` for a resized copy of a stored photo URL. Returns the
- * URL unchanged when there is no photo, so callers can pass it straight on.
+ * Asks `GET /api/files` for a resized copy of a stored photo URL, and moves the
+ * URL under the app's base path. Returns the URL unchanged when there is no
+ * photo, so callers can pass it straight on, and leaves anything that is not a
+ * stored file URL -- a `blob:` preview of a newly chosen file, say -- alone.
+ *
+ * Records store the root-relative `/api/files?path=…`, which was correct when
+ * the app was served from the root and is left exactly as it is in Firestore.
+ * The base path is added here, at read time, so no stored data has to change.
+ * This is the one place a photo URL is prepared for rendering: every avatar,
+ * portrait and form preview goes through it.
  */
 export function photoVariantUrl(url: string | undefined, width: PhotoThumbnailWidth) {
   if (!url) return url;
   if (!url.startsWith("/api/files?")) return url;
-  if (/[?&]w=/.test(url)) return url;
-  return `${url}&w=${width}`;
+  const sized = /[?&]w=/.test(url) ? url : `${url}&w=${width}`;
+  return withBasePath(sized);
 }

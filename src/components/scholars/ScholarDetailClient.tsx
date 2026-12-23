@@ -14,6 +14,7 @@ import { ProfileBand } from "@/components/ui/profile-band";
 import ScholarDocuments from "@/components/scholars/ScholarDocuments";
 import ScholarManageMenu from "@/components/scholars/ScholarManageMenu";
 import { uploadScholarReportCard } from "@/lib/actions";
+import { withBasePath } from "@/lib/base-path";
 import type { Scholar, ScholarStatus } from "@/types";
 
 const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }> = {
@@ -167,7 +168,7 @@ export default function ScholarDetailClient({ scholar }: Props) {
                       <p className="text-sm font-medium">Term {term}</p>
                       {url ? (
                         <a
-                          href={url}
+                          href={withBasePath(url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-xs text-primary flex items-center gap-0.5 hover:underline"

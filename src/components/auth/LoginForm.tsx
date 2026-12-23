@@ -5,6 +5,7 @@ import { sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from "fir
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getFirebaseAuth } from "@/lib/firebase-client";
+import { withBasePath } from "@/lib/base-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,7 +79,7 @@ export default function LoginForm() {
         String(formData.get("password") ?? "")
       );
       const idToken = await credential.user.getIdToken(true);
-      const response = await fetch("/api/auth/session", {
+      const response = await fetch(withBasePath("/api/auth/session"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idToken }),

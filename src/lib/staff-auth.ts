@@ -1,118 +1,66 @@
 import "server-only";
 
 import { cache } from "react";
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { jwtVerify, SignJWT } from "jose";
 import { getStaffFirestore } from "./firebase-rest";
+import {
+  STAFF_SESSION_COOKIE,
+  STAFF_SESSION_MAX_AGE_SECONDS,
+  createStaffSessionToken,
+  verifyStaffSessionCookies,
+  type StaffSessionClaims,
+} from "./session-cookie";
 import { isStaffRole, type StaffRole } from "./team-rules";
 
-export const STAFF_SESSION_COOKIE = "__session";
-export const STAFF_SESSION_MAX_AGE_SECONDS = 5 * 24 * 60 * 60;
+export {
+  STAFF_SESSION_COOKIE,
+  STAFF_SESSION_MAX_AGE_SECONDS,
+  createStaffSessionToken,
+};
 
-export type StaffSession = {
-  uid: string;
-  email: string;
-  auth_time: number;
-  iat: number;
-  exp: number;
+export type StaffSession = StaffSessionClaims & {
   role: StaffRole;
   canManageTeam: boolean;
-  /** From the `admins` record. Empty for allowlist-only accounts. */
+  /** From the `admins` record. */
   displayName: string;
 };
 
 export type StaffAccess = Pick<StaffSession, "role" | "canManageTeam" | "displayName">;
 
-export function allowedStaffEmails() {
-  return new Set(
-    (process.env.FIREBASE_STAFF_EMAILS ?? "")
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean)
-  );
-}
-
-export function isAllowedStaffEmail(email: string | undefined) {
-  if (!email) return false;
-  return allowedStaffEmails().has(email.toLowerCase());
-}
-
 /**
- * Decides who may use the Student Center. The shared `admins` collection (also
- * used by the website dashboard) comes first. FIREBASE_STAFF_EMAILS remains as
- * a fallback for accounts not added to the team yet; those cannot manage users.
+ * Decides who may use the Student Center: a record in the shared `admins`
+ * collection, which is also the website dashboard's team list, and nothing
+ * else. Every admin may use the Student Center; there is no per-person
+ * scholarships permission.
+ *
+ * There is no email allowlist any more. `FIREBASE_STAFF_EMAILS` used to let an
+ * address in without an `admins` record, which meant access could be granted by
+ * editing an environment variable, outside the team screen and its audit trail,
+ * and that an address removed from the team was still let in until someone
+ * remembered to edit the variable too.
  */
-export async function resolveStaffAccess(uid: string, email: string | undefined): Promise<StaffAccess | null> {
+export async function resolveStaffAccess(uid: string): Promise<StaffAccess | null> {
   const db = await getStaffFirestore();
   const record = await db.collection("admins").doc(uid).get();
   const data = record.exists ? record.data() : undefined;
   const role = data?.role;
-  if (isStaffRole(role)) {
-    const name = typeof data?.displayName === "string" ? data.displayName.trim() : "";
-    return { role, canManageTeam: true, displayName: name };
-  }
-  return isAllowedStaffEmail(email) ? { role: "staff", canManageTeam: false, displayName: "" } : null;
-}
-
-function sessionSigningKey() {
-  const secret = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!secret) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured.");
-  return new TextEncoder().encode(secret);
-}
-
-export async function createStaffSessionToken(claims: {
-  uid: string;
-  email: string;
-  auth_time: number;
-}) {
-  return new SignJWT({ email: claims.email, auth_time: claims.auth_time })
-    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setIssuer("wahome-foundation-student-center")
-    .setAudience("wahome-foundation-staff")
-    .setSubject(claims.uid)
-    .setIssuedAt()
-    .setExpirationTime(`${STAFF_SESSION_MAX_AGE_SECONDS}s`)
-    .sign(sessionSigningKey());
+  if (!isStaffRole(role)) return null;
+  const name = typeof data?.displayName === "string" ? data.displayName.trim() : "";
+  return { role, canManageTeam: true, displayName: name };
 }
 
 // Cached per request, so one page load checks the team list once.
 export const getStaffSession = cache(async (): Promise<StaffSession | null> => {
-  const token = (await cookies()).get(STAFF_SESSION_COOKIE)?.value;
-  if (!token) return null;
-
-  let claims: Omit<StaffSession, keyof StaffAccess>;
-  try {
-    const { payload } = await jwtVerify(token, sessionSigningKey(), {
-      algorithms: ["HS256"],
-      issuer: "wahome-foundation-student-center",
-      audience: "wahome-foundation-staff",
-      requiredClaims: ["sub", "email", "auth_time", "iat", "exp"],
-    });
-
-    if (
-      typeof payload.sub !== "string" ||
-      typeof payload.email !== "string" ||
-      typeof payload.auth_time !== "number" ||
-      typeof payload.iat !== "number" ||
-      typeof payload.exp !== "number"
-    ) {
-      return null;
-    }
-
-    claims = {
-      uid: payload.sub,
-      email: payload.email,
-      auth_time: payload.auth_time,
-      iat: payload.iat,
-      exp: payload.exp,
-    };
-  } catch {
-    return null;
-  }
+  // From the raw header, because `cookies()` collapses a repeated name to the
+  // last value in it and the browser sends the stale, shorter-path cookie last.
+  // See `verifyStaffSessionCookies`.
+  const result = await verifyStaffSessionCookies((await headers()).get("cookie"));
+  if (!result.ok) return null;
+  const claims = result.claims;
 
   // Checked on every request so that removing someone ends their session.
-  const access = await resolveStaffAccess(claims.uid, claims.email);
+  const access = await resolveStaffAccess(claims.uid);
   return access ? { ...claims, ...access } : null;
 });
 

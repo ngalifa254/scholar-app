@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { addScholarActivityNote, uploadScholarApplicationDocument } from "@/lib/actions";
+import { withBasePath } from "@/lib/base-path";
 import type { Scholar } from "@/types";
 
 type DocType = "guardian_id" | "grade8_report" | "recommendation";
@@ -147,7 +148,7 @@ export default function ScholarDocuments({ scholar }: Props) {
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{label}</p>
                     {url ? (
-                      <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-0.5 text-xs text-primary hover:underline">
+                      <a href={withBasePath(url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-0.5 text-xs text-primary hover:underline">
                         View document <ExternalLink className="h-3 w-3" />
                       </a>
                     ) : (

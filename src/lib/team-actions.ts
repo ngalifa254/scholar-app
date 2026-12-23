@@ -5,12 +5,11 @@ import {
   createAuthUser,
   deleteAuthUser,
   findAuthUserByEmail,
-  getAuthEmails,
   getStaffFirestore,
   GoogleApiError,
   runFirestoreTransaction,
 } from "./firebase-rest";
-import { isAllowedStaffEmail, requireStaffSession } from "./staff-auth";
+import { requireStaffSession } from "./staff-auth";
 import { isStaffRole, removalBlocker, type TeamMember } from "./team-rules";
 
 const NO_PERMISSION = "You do not have permission to manage the team.";
@@ -43,8 +42,8 @@ export async function addTeamMember(input: {
         return { error: "This person is already on the team." };
       }
       // Anyone can register an unused address with Firebase. Only reuse an
-      // account whose owner is proven or who already had access here.
-      if (!existing.emailVerified && !isAllowedStaffEmail(email)) {
+      // account whose owner is proven.
+      if (!existing.emailVerified) {
         return { error: "A sign-in account already uses this email, but the address was never confirmed. Delete it in Firebase Authentication, then add them again." };
       }
       uid = existing.uid;
@@ -84,7 +83,6 @@ export async function removeTeamMember(targetUid: string): Promise<{ error?: str
 
   let blocker: string | null = null;
   try {
-    const signInEmail = (await getAuthEmails([targetUid])).get(targetUid);
     // In a transaction so two superadmins cannot remove each other at once.
     await runFirestoreTransaction("admins", (docs) => {
       const target = docs.find((document) => document.id === targetUid);
@@ -99,11 +97,8 @@ export async function removeTeamMember(targetUid: string): Promise<{ error?: str
         targetRole: target.data().role,
         superadminCount: docs.filter((document) => document.data().role === "superadmin").length,
       });
-      const email = [signInEmail, target.data().email].find((value) => typeof value === "string" && isAllowedStaffEmail(value));
-      if (!blocker && email) {
-        // Otherwise the address would still be let in after its account is gone.
-        blocker = `First take ${email} out of FIREBASE_STAFF_EMAILS in the server settings, then remove them here.`;
-      }
+      // Deleting the `admins` record is now the whole of it: with the email
+      // allowlist gone, there is no second place that could still let them in.
       return blocker ? null : targetUid;
     });
   } catch (cause) {

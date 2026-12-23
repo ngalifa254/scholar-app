@@ -24,7 +24,7 @@ export default async function ApplicantsPage({
       key={initialStatus}
       initialApplicants={applicants}
       initialStatus={initialStatus}
-      canBulkDelete={session.role === "superadmin"}
+      isSuperadmin={session.role === "superadmin"}
       settings={settings}
     />
   );
