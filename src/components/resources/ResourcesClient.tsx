@@ -43,6 +43,7 @@ import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import ManagedFiles from "@/components/resources/ManagedFiles";
 import { deleteFormTemplate } from "@/lib/actions";
 import { formatDate } from "@/lib/utils";
+import { withBasePath } from "@/lib/base-path";
 import type { FormTemplate, FormCategory, FormDocumentFolder, ManagedFormFile, Scholar, Applicant } from "@/types";
 
 // ── Folder definitions ────────────────────────────────────────────────────────
@@ -121,7 +122,7 @@ function DocLink({ url }: { url?: string }) {
   if (!url) return <span className="text-muted-foreground text-xs">—</span>;
   return (
     <a
-      href={url}
+      href={withBasePath(url)}
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex items-center gap-1 text-xs text-primary font-medium hover:underline"

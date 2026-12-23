@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { withBasePath } from "@/lib/base-path";
 import { motion, MotionConfig } from "framer-motion";
 import {
   Award,
@@ -43,7 +44,7 @@ export function Sidebar() {
           className="mb-5 mt-5 flex shrink-0 flex-col items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:items-start lg:px-3"
         >
           <Image
-            src="/wahome-logo.png"
+            src={withBasePath("/wahome-logo.png")}
             alt=""
             width={40}
             height={40}
@@ -51,7 +52,7 @@ export function Sidebar() {
             className="h-9 w-9 object-cover object-left lg:hidden"
           />
           <Image
-            src="/wahome-logo.png"
+            src={withBasePath("/wahome-logo.png")}
             alt=""
             width={150}
             height={43}

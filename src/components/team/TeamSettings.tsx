@@ -210,12 +210,6 @@ export default function TeamSettings({ team }: { team: TeamOverview }) {
             })}
           </ul>
         )}
-
-        {team.allowlistOnly.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            Also able to sign in here through the server settings: {team.allowlistOnly.join(", ")}. Add them above to manage them from this page.
-          </p>
-        )}
       </CardContent>
 
       <Dialog open={!!removeTarget} onOpenChange={(open) => { if (!open && !removing) setRemoveTarget(null); }}>

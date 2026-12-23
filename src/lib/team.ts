@@ -2,7 +2,7 @@ import "server-only";
 
 import { getAuthEmails } from "./firebase-rest";
 import { getStaffFirestore } from "./staff-firestore";
-import { allowedStaffEmails, requireStaffSession } from "./staff-auth";
+import { requireStaffSession } from "./staff-auth";
 import { toTeamMember, type StaffRole, type TeamMember } from "./team-rules";
 
 export interface TeamOverview {
@@ -10,8 +10,6 @@ export interface TeamOverview {
   role: StaffRole;
   canManage: boolean;
   members: TeamMember[];
-  /** People who can sign in only because their email is in FIREBASE_STAFF_EMAILS. */
-  allowlistOnly: string[];
   error?: string;
 }
 
@@ -22,7 +20,6 @@ export async function getTeamOverview(): Promise<TeamOverview> {
     role: session.role,
     canManage: session.canManageTeam,
     members: [],
-    allowlistOnly: [],
   };
   if (!session.canManageTeam) return overview;
 
@@ -38,8 +35,6 @@ export async function getTeamOverview(): Promise<TeamOverview> {
       .map((document) => toTeamMember(document.id, document.data(), emails.get(document.id)))
       .filter((member): member is TeamMember => member !== null)
       .sort((a, b) => a.displayName.localeCompare(b.displayName, "en", { sensitivity: "base" }));
-    const listed = new Set(overview.members.map((member) => member.email.toLowerCase()));
-    overview.allowlistOnly = [...allowedStaffEmails()].filter((email) => !listed.has(email));
   } catch (cause) {
     console.error("Could not load the team", cause instanceof Error ? cause.message : "unknown error");
     overview.error = "Could not load the team. Refresh the page to try again.";

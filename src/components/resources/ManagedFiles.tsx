@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { deleteManagedFormFile, renameManagedFormFile, uploadManagedFormFile } from "@/lib/actions";
+import { withBasePath } from "@/lib/base-path";
 import type { FormDocumentFolder, ManagedFormFile } from "@/types";
 
 interface Props {
@@ -116,7 +117,7 @@ export default function ManagedFiles({ folder, initialFiles, search = "" }: Prop
                       </Button>
                     </div>
                   ) : (
-                    <a href={file.fileUrl} target="_blank" rel="noopener noreferrer" className="flex min-w-48 flex-1 items-center gap-2 hover:text-primary">
+                    <a href={withBasePath(file.fileUrl)} target="_blank" rel="noopener noreferrer" className="flex min-w-48 flex-1 items-center gap-2 hover:text-primary">
                       <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{file.name}</span>

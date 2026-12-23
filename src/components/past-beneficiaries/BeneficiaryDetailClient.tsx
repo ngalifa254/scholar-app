@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil, ExternalLink, FileText, Clock3 } from "lucide-react"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
+import { withBasePath } from "@/lib/base-path";
 import type { PastBeneficiary, BeneficiaryStatus } from "@/types";
 
 const STATUS_CONFIG: Record<BeneficiaryStatus, { label: string; className: string }> = {
@@ -103,12 +104,12 @@ export default function BeneficiaryDetailClient({ beneficiary: b }: Props) {
                 ["Term 2 Report Card", b.term2ReportUrl],
                 ["Term 3 Report Card", b.term3ReportUrl],
               ].filter((item): item is [string, string] => !!item[1]).map(([label, url]) => (
-                <a key={label} href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-sm border border-border px-3 py-2 text-sm hover:border-primary/40 hover:text-primary">
+                <a key={label} href={withBasePath(url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-sm border border-border px-3 py-2 text-sm hover:border-primary/40 hover:text-primary">
                   <FileText className="h-4 w-4 shrink-0" /> <span className="min-w-0 flex-1 truncate">{label}</span> <ExternalLink className="h-3 w-3 shrink-0" />
                 </a>
               ))}
               {(b.otherDocs ?? []).map((document) => (
-                <a key={document.url} href={document.url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-sm border border-border px-3 py-2 text-sm hover:border-primary/40 hover:text-primary">
+                <a key={document.url} href={withBasePath(document.url)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 rounded-sm border border-border px-3 py-2 text-sm hover:border-primary/40 hover:text-primary">
                   <FileText className="h-4 w-4 shrink-0" /> <span className="min-w-0 flex-1 truncate">{document.name}</span> <ExternalLink className="h-3 w-3 shrink-0" />
                 </a>
               ))}

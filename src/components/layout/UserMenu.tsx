@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut, Users } from "lucide-react";
+import { withBasePath } from "@/lib/base-path";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +44,7 @@ export function UserMenu({ user }: { user: SignedInUser }) {
 
   async function handleSignOut() {
     setSigningOut(true);
-    await fetch("/api/auth/session", { method: "DELETE" });
+    await fetch(withBasePath("/api/auth/session"), { method: "DELETE" });
     router.replace("/login");
     router.refresh();
   }

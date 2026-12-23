@@ -18,6 +18,7 @@ import {
   addApplicantOtherDoc,
   removeApplicantOtherDoc,
 } from "@/lib/actions";
+import { withBasePath } from "@/lib/base-path";
 import type { Applicant } from "@/types";
 
 type DocType = "guardian_id" | "grade8_report" | "recommendation";
@@ -147,7 +148,7 @@ export default function DocumentsTab({ applicant }: Props) {
                     <p className="text-sm font-medium">{label}</p>
                     {url ? (
                       <a
-                        href={url}
+                        href={withBasePath(url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs text-primary flex items-center gap-0.5 hover:underline"
@@ -207,7 +208,7 @@ export default function DocumentsTab({ applicant }: Props) {
                     <div className="flex items-center gap-2 min-w-0">
                       <FileText className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                       <a
-                        href={doc.url}
+                        href={withBasePath(doc.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm font-medium hover:text-primary transition-colors truncate flex items-center gap-1"

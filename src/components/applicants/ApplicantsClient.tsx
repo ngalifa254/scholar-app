@@ -46,11 +46,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BulkActionBar } from "@/components/ui/bulk-action-bar";
 import { BulkDeleteDialog } from "@/components/ui/bulk-delete-dialog";
 import { ToastViewport, useToasts } from "@/components/ui/toast";
 import { clearApplicants, deleteApplicant, exportApplicantsCSV } from "@/lib/actions";
+import { CLEAR_APPLICANTS_CONFIRMATION } from "@/lib/confirmations";
 import { bulkDeleteApplicants, bulkUpdateApplicantStatus } from "@/lib/bulk-actions";
 import ProgrammeScoringSheet from "@/components/applicants/ProgrammeScoringSheet";
 import { useRowSelection } from "@/lib/use-row-selection";
@@ -76,8 +79,12 @@ const BULK_STATUSES: Array<{ value: ApplicantStatus; label: string }> = [
 interface Props {
   initialApplicants: Applicant[];
   initialStatus?: ApplicantStatus | "all";
-  /** Bulk delete is for superadmins only; the server action re-checks. */
-  canBulkDelete?: boolean;
+  /**
+   * Superadmin. Gates the two actions that can destroy many records at once:
+   * bulk delete, and Clear all applicants. Both server actions re-check,
+   * because a server action is a public endpoint.
+   */
+  isSuperadmin?: boolean;
   /** Programme dates and scoring weights, edited in the side panel. */
   settings: AppSettings;
 }
@@ -85,7 +92,7 @@ interface Props {
 export default function ApplicantsClient({
   initialApplicants,
   initialStatus = "all",
-  canBulkDelete = false,
+  isSuperadmin = false,
   settings,
 }: Props) {
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
@@ -103,6 +110,7 @@ export default function ApplicantsClient({
   const [clearAllOpen, setClearAllOpen] = useState(false);
   const [clearingAll, setClearingAll] = useState(false);
   const [clearAllError, setClearAllError] = useState<string | null>(null);
+  const [clearConfirmation, setClearConfirmation] = useState("");
   const [clearNotice, setClearNotice] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -258,7 +266,7 @@ export default function ApplicantsClient({
   async function handleClearAll() {
     setClearingAll(true);
     setClearAllError(null);
-    const result = await clearApplicants();
+    const result = await clearApplicants(clearConfirmation.trim());
     setClearingAll(false);
     if (result.error) {
       setClearAllError(result.error);
@@ -267,6 +275,7 @@ export default function ApplicantsClient({
     setApplicants([]);
     setDetailTarget(null);
     setClearAllOpen(false);
+    setClearConfirmation("");
     setClearNotice(
       result.fileDeleteFailures
         ? `Cleared ${result.deletedCount ?? 0} applicants. ${result.fileDeleteFailures} uploaded file${result.fileDeleteFailures === 1 ? "" : "s"} could not be removed.`
@@ -300,8 +309,8 @@ export default function ApplicantsClient({
             )}
             Export
           </Button>
-          {applicants.length > 0 && (
-            <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearAllOpen(true); }}>
+          {isSuperadmin && applicants.length > 0 && (
+            <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setClearAllOpen(true); }}>
               <Trash2 className="h-4 w-4" /> Clear applicants
             </Button>
           )}
@@ -579,7 +588,7 @@ export default function ApplicantsClient({
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
         </Button>
-        {canBulkDelete && (
+        {isSuperadmin && (
           <Button
             type="button"
             variant="outline"
@@ -656,7 +665,7 @@ export default function ApplicantsClient({
         </SheetContent>
       </Sheet>
 
-      <Dialog open={clearAllOpen} onOpenChange={(open) => { if (!clearingAll) { setClearAllOpen(open); if (!open) setClearAllError(null); } }}>
+      <Dialog open={clearAllOpen} onOpenChange={(open) => { if (!clearingAll) { setClearAllOpen(open); if (!open) { setClearAllError(null); setClearConfirmation(""); } } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-destructive">
@@ -666,10 +675,33 @@ export default function ApplicantsClient({
           <p className="text-sm text-muted-foreground">
             This permanently removes all {applicants.length} applicant records and their uploaded files. Files also used by existing scholar profiles will be kept. Make sure the selection cycle is complete before continuing.
           </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="clear-applicants-confirmation" className="text-sm font-normal text-muted-foreground">
+              Type <span className="font-semibold text-foreground">{CLEAR_APPLICANTS_CONFIRMATION}</span> to confirm.
+            </Label>
+            <Input
+              id="clear-applicants-confirmation"
+              value={clearConfirmation}
+              onChange={(event) => setClearConfirmation(event.target.value)}
+              disabled={clearingAll}
+              autoComplete="off"
+              placeholder={CLEAR_APPLICANTS_CONFIRMATION}
+            />
+          </div>
           {clearAllError && <p className="text-sm text-destructive">{clearAllError}</p>}
           <div className="mt-2 flex justify-end gap-2">
             <Button type="button" variant="outline" disabled={clearingAll} onClick={() => setClearAllOpen(false)}>Cancel</Button>
-            <Button type="button" variant="destructive" disabled={clearingAll || applicants.length === 0} onClick={handleClearAll} className="gap-1.5">
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={
+                clearingAll ||
+                applicants.length === 0 ||
+                clearConfirmation.trim() !== CLEAR_APPLICANTS_CONFIRMATION
+              }
+              onClick={handleClearAll}
+              className="gap-1.5"
+            >
               {clearingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
               {clearingAll ? "Clearing…" : "Clear all applicants"}
             </Button>

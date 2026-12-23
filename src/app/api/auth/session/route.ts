@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyFirebaseIdToken } from "@/lib/firebase-token";
 import { isAllowedOrigin } from "@/lib/request-origin";
+import { BASE_PATH } from "@/lib/base-path";
 import {
   createStaffSessionToken,
   resolveStaffAccess,
@@ -9,6 +10,15 @@ import {
 } from "@/lib/staff-auth";
 
 export const runtime = "nodejs";
+
+/**
+ * Scoped to the app's own mount point, so the cookie is not sent with every
+ * request to the rest of wahomefoundation.com. Every route that needs it --
+ * the pages, the server actions, `/api/files` and this route -- lives under
+ * the base path. The name stays `__session`: Firebase Hosting forwards no
+ * other cookie to a backend.
+ */
+const SESSION_COOKIE_PATH = BASE_PATH || "/";
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,7 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ code: "AUTHENTICATION_TOO_OLD", error: "Please sign in again." }, { status: 401 });
     }
     const email = typeof payload.email === "string" ? payload.email : undefined;
-    if (!email || !(await resolveStaffAccess(uid, email))) {
+    if (!email || !(await resolveStaffAccess(uid))) {
       return NextResponse.json({
         code: "STAFF_ACCESS_DENIED",
         error: "This account is not authorized for Student Center.",
@@ -44,7 +54,7 @@ export async function POST(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      path: "/",
+      path: SESSION_COOKIE_PATH,
       maxAge: STAFF_SESSION_MAX_AGE_SECONDS,
     });
     return response;
@@ -70,7 +80,7 @@ export async function DELETE(request: NextRequest) {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      path: "/",
+      path: SESSION_COOKIE_PATH,
       maxAge: 0,
     });
     return response;

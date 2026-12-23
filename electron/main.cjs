@@ -7,7 +7,11 @@ app.setPath(
   path.join(app.getPath("appData"), "WahomeFoundation", "StudentCenter")
 );
 
-const defaultUrl = "https://student-center--wahome-foundation.europe-west4.hosted.app";
+// The app is mounted under /admin/scholarships (see src/lib/base-path.ts), so
+// the backend's root is a 404. The navigation guard below compares origins, not
+// paths, so the path here does not narrow what the window may load.
+const defaultUrl =
+  "https://student-center--wahome-foundation.europe-west4.hosted.app/admin/scholarships";
 const startUrl = process.env.SCHOLAR_APP_URL || defaultUrl;
 const parsedStartUrl = new URL(startUrl);
 

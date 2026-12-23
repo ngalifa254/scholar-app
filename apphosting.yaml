@@ -50,21 +50,36 @@ env:
       - BUILD
       - RUNTIME
 
-  # Fallback sign-in allowlist: a comma-separated list of staff sign-in emails.
-  # The Firestore `admins` collection is the main team list; these accounts may
-  # sign in without being in it. Held in Cloud Secret Manager, not here: this
-  # repository is public and the value is real staff email addresses. Server only.
-  - variable: FIREBASE_STAFF_EMAILS
-    secret: FIREBASE_STAFF_EMAILS
+  # Service account JSON used by all server-side Firestore, Storage and
+  # Identity Toolkit calls. Stored in Cloud Secret Manager
+  # (`firebase apphosting:secrets:set`). Never a value here, never
+  # NEXT_PUBLIC_, never in a desktop build.
+  #
+  # It no longer signs the `__session` cookie -- SESSION_SECRET does -- so
+  # rotating this credential no longer signs every member of staff out.
+  - variable: FIREBASE_SERVICE_ACCOUNT_JSON
+    secret: FIREBASE_SERVICE_ACCOUNT_JSON
     availability:
       - RUNTIME
 
-  # Service account JSON used by all server-side Firestore, Storage and
-  # Identity Toolkit calls, and to sign the `__session` cookie. Stored in
-  # Cloud Secret Manager (`firebase apphosting:secrets:set`). Never a value
-  # here, never NEXT_PUBLIC_, never in a desktop build.
-  - variable: FIREBASE_SERVICE_ACCOUNT_JSON
-    secret: FIREBASE_SERVICE_ACCOUNT_JSON
+  # HMAC key for the `__session` cookie. At least 32 random bytes, and nothing
+  # else uses it: a signing key and a Google credential have different
+  # lifetimes. The app refuses to sign anyone in without it, so create the
+  # secret before the first deploy that includes it:
+  #
+  #   openssl rand -base64 48 > session-secret.txt
+  #   firebase apphosting:secrets:set SESSION_SECRET \
+  #     --project wahome-foundation --data-file session-secret.txt
+  #   rm session-secret.txt
+  #
+  # Then grant the backend access if the command does not offer to:
+  #
+  #   firebase apphosting:secrets:grantaccess SESSION_SECRET \
+  #     --project wahome-foundation --backend student-center
+  #
+  # Rotating it signs everyone out; they sign in again, nothing else breaks.
+  - variable: SESSION_SECRET
+    secret: SESSION_SECRET
     availability:
       - RUNTIME
 
@@ -73,8 +88,15 @@ env:
   # the route cannot derive its own public origin and compares the browser Origin
   # header against this list instead. Not a secret: it is the site's own address.
   # Add any custom domain here as well, comma-separated, with no trailing slash.
+  #
+  # The website's own origins come first: staff reach the app at
+  # wahomefoundation.com/admin/scholarships, so that is the Origin the browser
+  # sends. The App Hosting URL stays listed because the backend is still
+  # reachable directly, and because the sign-in page has to work there while the
+  # Hosting rewrite is being set up. Drop it once the rewrite is live if direct
+  # access should stop working.
   - variable: ALLOWED_ORIGINS
-    value: https://student-center--wahome-foundation.europe-west4.hosted.app
+    value: https://wahomefoundation.com,https://www.wahomefoundation.com,https://student-center--wahome-foundation.europe-west4.hosted.app
     availability:
       - RUNTIME
 
