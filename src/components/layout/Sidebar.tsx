@@ -6,10 +6,12 @@ import { usePathname } from "next/navigation";
 import { withBasePath } from "@/lib/base-path";
 import { motion, MotionConfig } from "framer-motion";
 import {
+  ArrowLeft,
   Award,
   FileText,
   GraduationCap,
   LayoutDashboard,
+  LayoutGrid,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -22,6 +24,14 @@ const NAV_GROUPS = [
     { label: "Past beneficiaries", href: "/past-beneficiaries", icon: Award },
   ],
   [{ label: "Resources", href: "/resources", icon: FileText }],
+];
+
+// These leave the app, so they are plain <a href> with paths at the website's
+// root. A next/link would get BASE_PATH prefixed onto them and point at
+// /admin/scholarships/admin/registrations.
+const FOOTER_LINKS = [
+  { label: "Return to website", href: "https://wahomefoundation.com/", icon: ArrowLeft },
+  { label: "Admin dashboard", href: "/admin/registrations", icon: LayoutGrid },
 ];
 
 const ITEM_CLASS =
@@ -97,6 +107,25 @@ export function Sidebar() {
             </ul>
           ))}
         </nav>
+
+        <ul className="mt-6 shrink-0 space-y-1 border-t border-[var(--sidebar-hover)] p-0.5 pt-3">
+          {FOOTER_LINKS.map((item) => (
+            <li key={item.href}>
+              <a
+                href={item.href}
+                title={item.label}
+                aria-label={item.label}
+                className={cn(
+                  ITEM_CLASS,
+                  "text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-foreground"
+                )}
+              >
+                <item.icon className="h-[18px] w-[18px] shrink-0" />
+                <span className="hidden lg:inline">{item.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </aside>
     </MotionConfig>
   );
