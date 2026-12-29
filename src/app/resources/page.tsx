@@ -1,4 +1,5 @@
 import { getFormTemplates, getScholars, getApplicants, getManagedFormFiles } from "@/lib/db";
+import { requireStaffSession } from "@/lib/staff-auth";
 import ResourcesClient from "@/components/resources/ResourcesClient";
 
 export const metadata = {
@@ -7,11 +8,13 @@ export const metadata = {
 };
 
 export default async function ResourcesPage() {
-  const [templates, scholars, applicants, files] = await Promise.all([
+  // getStaffSession is cached per request, so this costs no extra read.
+  const [templates, scholars, applicants, files, session] = await Promise.all([
     getFormTemplates(),
     getScholars(),
     getApplicants(),
     getManagedFormFiles(),
+    requireStaffSession(),
   ]);
   return (
     <ResourcesClient
@@ -19,6 +22,7 @@ export default async function ResourcesPage() {
       scholars={scholars}
       applicants={applicants}
       initialFiles={files}
+      isSuperadmin={session.role === "superadmin"}
     />
   );
 }

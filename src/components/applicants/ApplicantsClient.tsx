@@ -294,7 +294,7 @@ export default function ApplicantsClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ProgrammeScoringSheet settings={settings} />
+          <ProgrammeScoringSheet settings={settings} canEdit={isSuperadmin} />
           <Button
             type="button"
             variant="outline"
@@ -540,13 +540,19 @@ export default function ApplicantsClient({
                               <Pencil className="w-4 h-4" /> Edit
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-destructive flex items-center gap-2"
-                            onClick={() => setDeleteTarget(app)}
-                          >
-                            <Trash2 className="w-4 h-4" /> Delete
-                          </DropdownMenuItem>
+                          {/* Deleting a record is superadmin-only; the action
+                              re-checks. */}
+                          {isSuperadmin && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive flex items-center gap-2"
+                                onClick={() => setDeleteTarget(app)}
+                              >
+                                <Trash2 className="w-4 h-4" /> Delete
+                              </DropdownMenuItem>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

@@ -9,7 +9,8 @@ export const metadata = {
 };
 
 export default async function TeamPage() {
-  // Checked on the server: hiding the menu entry is not access control.
+  // Checked on the server: hiding the menu entry is not access control. Staff
+  // land back on the dashboard; only a superadmin gets this far.
   const session = await requireStaffSession();
   if (!session.canManageTeam) redirect("/");
 

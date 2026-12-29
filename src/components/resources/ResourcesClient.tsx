@@ -135,13 +135,15 @@ function DocLink({ url }: { url?: string }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 interface Props {
+  /** Deleting a template or a managed file is superadmin-only; the actions re-check. */
+  isSuperadmin?: boolean;
   initialForms: FormTemplate[];
   scholars: Scholar[];
   applicants: Applicant[];
   initialFiles: ManagedFormFile[];
 }
 
-export default function ResourcesClient({ initialForms, scholars, applicants, initialFiles }: Props) {
+export default function ResourcesClient({ initialForms, scholars, applicants, initialFiles, isSuperadmin = false }: Props) {
   const [forms, setForms] = useState<FormTemplate[]>(initialForms);
   const [view, setView] = useState<FolderKey | "home">("home");
   const [submissionsTab, setSubmissionsTab] = useState<"scholars" | "applicants">("scholars");
@@ -500,13 +502,17 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
                               <DropdownMenuItem className="flex items-center gap-2">
                                 <Archive className="w-4 h-4" /> Archive
                               </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                className="flex items-center gap-2 text-destructive"
-                                onClick={() => handleDelete(form.id)}
-                              >
-                                <Trash2 className="w-4 h-4" /> Delete
-                              </DropdownMenuItem>
+                              {isSuperadmin && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    className="flex items-center gap-2 text-destructive"
+                                    onClick={() => handleDelete(form.id)}
+                                  >
+                                    <Trash2 className="w-4 h-4" /> Delete
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
@@ -537,6 +543,7 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
 
       <ManagedFiles
         key={view}
+        isSuperadmin={isSuperadmin}
         folder={view as FormDocumentFolder}
         initialFiles={initialFiles.filter((file) => file.folder === view)}
         search={folderSearch}

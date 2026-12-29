@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getStaffFirestore } from "./staff-firestore";
-import { getStaffSession } from "./staff-auth";
+import { permissionDenied } from "./staff-auth";
+import { isApplicantStatus, isScholarStatus } from "./statuses";
+import { getSettings } from "./db";
 import { privateFileUrl, uploadStaffFile, uploadStaffPhoto, deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { computeScore } from "./scoring";
 import { CLEAR_APPLICANTS_CONFIRMATION } from "./confirmations";
@@ -117,6 +119,9 @@ export async function updateApplicant(
 export async function deleteApplicant(
   id: string
 ): Promise<{ error?: string }> {
+  const denied = await permissionDenied("applicants.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   await db.collection("applicants").doc(id).delete();
 
@@ -136,11 +141,8 @@ export async function deleteApplicant(
 export async function clearApplicants(
   confirmation: string
 ): Promise<{ deletedCount?: number; fileDeleteFailures?: number; error?: string }> {
-  const session = await getStaffSession();
-  if (!session) return { error: "Sign in required." };
-  if (session.role !== "superadmin") {
-    return { error: "Only a superadmin can clear all applicants." };
-  }
+  const denied = await permissionDenied("applicants.purge");
+  if (denied) return denied;
   if (confirmation !== CLEAR_APPLICANTS_CONFIRMATION) {
     return { error: `Type ${CLEAR_APPLICANTS_CONFIRMATION} to confirm.` };
   }
@@ -236,6 +238,11 @@ export async function updateApplicantStatus(
   id: string,
   status: ApplicantStatus
 ): Promise<{ error?: string }> {
+  // Checked here as well as in `bulkUpdateApplicantStatus`: this action used to
+  // write whatever string it was handed, which could leave an applicant in a
+  // status no filter, badge or count understands.
+  if (!isApplicantStatus(status)) return { error: "That status is not allowed." };
+
   const db = await getStaffFirestore();
   await db.collection("applicants").doc(id).update({ status });
   revalidatePath("/applicants");
@@ -422,6 +429,9 @@ export async function updateScholar(
 }
 
 export async function deleteScholar(id: string): Promise<{ error?: string }> {
+  const denied = await permissionDenied("scholars.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   await db.collection("scholars").doc(id).delete();
   revalidatePath("/scholars");
@@ -432,8 +442,16 @@ export async function updateScholarProgramStatus(
   id: string,
   status: ScholarStatus
 ): Promise<{ error?: string; beneficiaryId?: string }> {
-  const allowedStatuses: ScholarStatus[] = ["active", "completed", "deferred", "archived", "withdrawn"];
-  if (!allowedStatuses.includes(status)) return { error: "Invalid scholar status." };
+  if (!isScholarStatus(status)) return { error: "Invalid scholar status." };
+
+  // Archiving copies the scholar into past beneficiaries and then deletes the
+  // scholar record, so it is a delete wearing a status change's clothes and is
+  // gated like one. The other statuses are ordinary field updates any member of
+  // staff may make.
+  if (status === "archived") {
+    const denied = await permissionDenied("scholars.archive");
+    if (denied) return denied;
+  }
 
   const db = await getStaffFirestore();
   const ref = db.collection("scholars").doc(id);
@@ -655,6 +673,9 @@ export async function updatePastBeneficiary(
 }
 
 export async function deletePastBeneficiary(id: string): Promise<{ error?: string }> {
+  const denied = await permissionDenied("beneficiaries.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   await db.collection("past_beneficiaries").doc(id).delete();
   revalidatePath("/past-beneficiaries");
@@ -666,6 +687,9 @@ export async function deletePastBeneficiary(id: string): Promise<{ error?: strin
 export async function deleteFormTemplate(
   id: string
 ): Promise<{ error?: string }> {
+  const denied = await permissionDenied("resources.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   await db.collection("form_templates").doc(id).delete();
 
@@ -728,6 +752,9 @@ export async function renameManagedFormFile(
 }
 
 export async function deleteManagedFormFile(id: string): Promise<{ error?: string }> {
+  const denied = await permissionDenied("resources.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const ref = db.collection("form_documents").doc(id);
   const snapshot = await ref.get();
@@ -744,6 +771,11 @@ export async function deleteManagedFormFile(id: string): Promise<{ error?: strin
 export async function saveSettings(
   settings: AppSettings
 ): Promise<{ error?: string }> {
+  // The scoring weights live in this document, and the weights decide who is
+  // selected.
+  const denied = await permissionDenied("settings.edit");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = {
     scholarship_year: settings.scholarshipYear,
@@ -767,9 +799,21 @@ export async function saveSettings(
   return {};
 }
 
-export async function recomputeAllScores(
-  weights: Pick<AppSettings, "scoringChildStatus" | "scoringAcademic" | "scoringCharacter" | "scoringHardship">
-): Promise<{ updated: number; error?: string }> {
+/**
+ * Rewrites `total_score` on every applicant from the weights saved in
+ * `settings/1`.
+ *
+ * The weights are read here, never taken as an argument. They used to be a
+ * parameter, so a direct caller -- and a server action is a public endpoint --
+ * could re-rank every applicant with weights that were never saved, leaving no
+ * record of what produced the scores on screen. Unsaved edits in the sheet are
+ * therefore ignored: save first, then recompute.
+ */
+export async function recomputeAllScores(): Promise<{ updated: number; error?: string }> {
+  const denied = await permissionDenied("scoring.recompute");
+  if (denied) return { updated: 0, ...denied };
+
+  const weights = await getSettings();
   const db = await getStaffFirestore();
   const snapshot = await db.collection("applicants").get();
 

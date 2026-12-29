@@ -25,9 +25,9 @@ const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }>
   withdrawn: { label: "Removed from program", className: "bg-brick-soft text-destructive" },
 };
 
-interface Props { scholar: Scholar }
+interface Props { scholar: Scholar; isSuperadmin?: boolean }
 
-export default function ScholarDetailClient({ scholar }: Props) {
+export default function ScholarDetailClient({ scholar, isSuperadmin = false }: Props) {
   const cfg = STATUS_CONFIG[scholar.status] ?? STATUS_CONFIG.active;
 
   const [reportUrls, setReportUrls] = useState<Record<1 | 2 | 3, string | undefined>>({
@@ -75,7 +75,7 @@ export default function ScholarDetailClient({ scholar }: Props) {
             <ArrowLeft className="w-4 h-4" /> Scholars
           </Link>
         </Button>
-        <ScholarManageMenu scholar={scholar} />
+        <ScholarManageMenu scholar={scholar} canArchive={isSuperadmin} />
       </div>
 
       <ProfileBand

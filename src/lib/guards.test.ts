@@ -1,0 +1,175 @@
+/**
+ * Every guard, checked where it has to live: in the server action itself.
+ *
+ * A server action is a public HTTP endpoint, so a check that lives only in the
+ * component that renders the button is not a check at all. The actions cannot
+ * be imported here — they pull in `server-only`, the Firestore REST client and
+ * a service account — so these tests read the source and assert that each
+ * guarded export consults the permission table, and does so *before* it opens a
+ * Firestore client.
+ *
+ * That makes them sensitive to how the code is written, which is the point:
+ * they fail loudly if a guard is deleted, renamed or moved below the first
+ * write. The behaviour of the table itself is covered by `access.test.ts`.
+ */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { PERMISSIONS } from "./access";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const read = (path: string) => readFileSync(root + path, "utf8");
+
+const actions = read("src/lib/actions.ts");
+const bulkActions = read("src/lib/bulk-actions.ts");
+const teamActions = read("src/lib/team-actions.ts");
+const staffAuth = read("src/lib/staff-auth.ts");
+
+/** The source of one function, from its signature to the next top-level one. */
+function body(source: string, name: string): string {
+  const start = source.indexOf(`async function ${name}(`);
+  assert.notEqual(start, -1, `${name} is not an async function any more`);
+  const rest = source.slice(start);
+  // The next top-level declaration, skipping this function's own signature.
+  const end = rest.slice(1).search(/\n(export )?(async )?function /);
+  return end === -1 ? rest : rest.slice(0, end + 1);
+}
+
+/** The permission each destructive action must check, and nothing less. */
+const GUARDED_ACTIONS: Array<[name: string, permission: string]> = [
+  ["deleteApplicant", "applicants.delete"],
+  ["clearApplicants", "applicants.purge"],
+  ["deleteScholar", "scholars.delete"],
+  ["updateScholarProgramStatus", "scholars.archive"],
+  ["deletePastBeneficiary", "beneficiaries.delete"],
+  ["deleteFormTemplate", "resources.delete"],
+  ["deleteManagedFormFile", "resources.delete"],
+  ["saveSettings", "settings.edit"],
+  ["recomputeAllScores", "scoring.recompute"],
+];
+
+for (const [name, permission] of GUARDED_ACTIONS) {
+  test(`${name} refuses anyone without ${permission}`, () => {
+    const source = body(actions, name);
+    assert.ok(
+      source.includes(`permissionDenied("${permission}")`),
+      `${name} does not check ${permission}`
+    );
+    assert.ok(
+      /if \(denied\) return/.test(source),
+      `${name} checks ${permission} but does not return on refusal`
+    );
+  });
+
+  test(`${name} checks before it touches Firestore or Storage`, () => {
+    const source = body(actions, name);
+    const guard = source.indexOf(`permissionDenied("${permission}")`);
+    for (const reach of ["getStaffFirestore(", "uploadStaffFile(", "deleteStaffFile(", "deleteStaffPhoto("]) {
+      const first = source.indexOf(reach);
+      if (first !== -1) {
+        assert.ok(guard < first, `${name} reaches ${reach} before checking ${permission}`);
+      }
+    }
+  });
+}
+
+test("archiving a scholar is guarded, the other status changes are not", () => {
+  const source = body(actions, "updateScholarProgramStatus");
+  // The guard has to be inside the `archived` branch: staff may still mark a
+  // scholar completed, deferred or withdrawn.
+  const branch = source.indexOf(`status === "archived"`);
+  const guard = source.indexOf(`permissionDenied("scholars.archive")`);
+  assert.ok(branch !== -1 && guard !== -1 && branch < guard);
+  assert.ok(source.indexOf("ref.delete()") > guard, "the record is deleted before the check");
+});
+
+test("updateApplicantStatus validates the status it is handed", () => {
+  const source = body(actions, "updateApplicantStatus");
+  assert.ok(source.includes("isApplicantStatus(status)"), "no status validation");
+  assert.ok(
+    source.indexOf("isApplicantStatus(status)") < source.indexOf("getStaffFirestore("),
+    "the status is written before it is validated"
+  );
+});
+
+test("recomputeAllScores reads the weights from settings/1, never from its caller", () => {
+  const source = body(actions, "recomputeAllScores");
+  assert.ok(
+    /^async function recomputeAllScores\(\): Promise/.test(source),
+    "recomputeAllScores takes an argument again; weights must come from settings/1"
+  );
+  assert.ok(source.includes("await getSettings()"), "the saved weights are not read");
+  // The scores on screen must be explainable by the saved weights alone.
+  assert.ok(!/weights:\s*Pick</.test(source), "the weights are a parameter again");
+});
+
+test("bulk delete stays superadmin-only", () => {
+  // All three bulk deletes funnel through one private function.
+  for (const name of ["bulkDeleteApplicants", "bulkDeleteScholars", "bulkDeletePastBeneficiaries"]) {
+    assert.ok(body(bulkActions, name).includes("bulkDelete("), `${name} no longer goes through bulkDelete`);
+  }
+  const source = body(bulkActions, "bulkDelete");
+  const guard = source.indexOf(`can(session.role, "records.bulk_delete")`);
+  assert.notEqual(guard, -1, "bulkDelete does not check records.bulk_delete");
+  for (const reach of ["getStaffFirestore(", "deleteStaffFile(", "deleteStaffPhoto(", "commitInBatches("]) {
+    const first = source.indexOf(reach);
+    if (first !== -1) assert.ok(guard < first, `bulkDelete reaches ${reach} before checking`);
+  }
+});
+
+test("a bulk status change needs only a staff session", () => {
+  // The counterpart to the test above: narrowing this to superadmins would take
+  // triage away from the people who do it.
+  const source = body(bulkActions, "bulkSetStatus");
+  assert.ok(!source.includes("records.bulk_delete"), "a status change now demands the delete permission");
+  assert.ok(source.includes("getStaffFirestore()"), "a bulk status change no longer requires a session");
+});
+
+test("both team actions re-check team.manage on the server", () => {
+  for (const name of ["addTeamMember", "removeTeamMember"]) {
+    const source = body(teamActions, name);
+    assert.ok(
+      source.includes(`can(session.role, "team.manage")`),
+      `${name} does not re-check team.manage`
+    );
+    assert.ok(source.includes("return { error: NO_PERMISSION }"), `${name} does not refuse`);
+  }
+});
+
+test("canManageTeam is derived from the role, not hardcoded", () => {
+  assert.ok(
+    staffAuth.includes(`canManageTeam: can(role, "team.manage")`),
+    "canManageTeam is no longer derived from the permission table"
+  );
+  assert.ok(!/canManageTeam:\s*true/.test(staffAuth), "canManageTeam is hardcoded true again");
+});
+
+test("/team redirects anyone who may not manage the team", () => {
+  const page = read("src/app/team/page.tsx");
+  assert.ok(page.includes("await requireStaffSession()"));
+  assert.ok(page.includes(`if (!session.canManageTeam) redirect("/")`), "the redirect is gone");
+});
+
+test("the three new-record pages check the session on the server", () => {
+  for (const path of [
+    "src/app/applicants/new/page.tsx",
+    "src/app/scholars/new/page.tsx",
+    "src/app/past-beneficiaries/new/page.tsx",
+  ]) {
+    const page = read(path);
+    assert.ok(!page.startsWith(`"use client"`), `${path} is a client component, so it cannot check`);
+    assert.ok(page.includes("await requireStaffSession()"), `${path} does not check the session`);
+  }
+});
+
+test("every permission in the table is enforced somewhere", () => {
+  const enforced = actions + bulkActions + teamActions + staffAuth;
+  for (const permission of PERMISSIONS) {
+    assert.ok(
+      enforced.includes(`"${permission}"`),
+      `${permission} is declared but never checked in a server action`
+    );
+  }
+});

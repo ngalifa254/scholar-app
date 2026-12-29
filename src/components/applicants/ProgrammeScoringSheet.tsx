@@ -31,13 +31,26 @@ const WEIGHT_FIELDS = [
 
 /**
  * Programme dates and scoring weights, in a drawer on the Applicants page.
- * These used to be the first two tabs of the Settings page; the save and
- * recompute behaviour is unchanged, except that recomputing every applicant's
- * score now asks for confirmation first.
+ * These used to be the first two tabs of the Settings page.
+ *
+ * Saving and recomputing are superadmin-only (`saveSettings` and
+ * `recomputeAllScores` both re-check): the weights decide who is selected.
+ * Staff still see the values, read-only, because knowing how applicants are
+ * scored is part of reading the scores.
  */
-export default function ProgrammeScoringSheet({ settings }: { settings: AppSettings }) {
+export default function ProgrammeScoringSheet({
+  settings,
+  canEdit = false,
+}: {
+  settings: AppSettings;
+  canEdit?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<AppSettings>(settings);
+  // What is in settings/1, as far as this sheet knows: the server-rendered
+  // values, then whatever a successful save wrote. A recompute uses these, not
+  // the form, so the sheet has to track them separately.
+  const [saved, setSaved] = useState<AppSettings>(settings);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -52,6 +65,23 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
     form.scoringChildStatus + form.scoringAcademic + form.scoringCharacter + form.scoringHardship;
   const weightsValid = weightSum === 100;
 
+  // What a recompute would actually use: the weights saved in `settings/1`,
+  // which is where the action reads them from. Unsaved edits in this form are
+  // ignored, so the dialog says so rather than quoting numbers that will not
+  // be applied.
+  const savedWeights = [
+    saved.scoringChildStatus,
+    saved.scoringAcademic,
+    saved.scoringCharacter,
+    saved.scoringHardship,
+  ];
+  const savedWeightsValid = savedWeights.reduce((total, weight) => total + weight, 0) === 100;
+  const weightsDirty =
+    form.scoringChildStatus !== saved.scoringChildStatus ||
+    form.scoringAcademic !== saved.scoringAcademic ||
+    form.scoringCharacter !== saved.scoringCharacter ||
+    form.scoringHardship !== saved.scoringHardship;
+
   async function handleSave() {
     setSaveState("saving");
     setSaveError("");
@@ -61,20 +91,16 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
       setSaveError(result.error);
       return;
     }
+    setSaved(form);
     setSaveState("saved");
     setTimeout(() => setSaveState("idle"), 2500);
   }
 
   async function handleRecompute() {
-    if (!weightsValid) return;
+    if (!savedWeightsValid) return;
     setRecomputing(true);
     setRecomputeMsg("");
-    const result = await recomputeAllScores({
-      scoringChildStatus: form.scoringChildStatus,
-      scoringAcademic: form.scoringAcademic,
-      scoringCharacter: form.scoringCharacter,
-      scoringHardship: form.scoringHardship,
-    });
+    const result = await recomputeAllScores();
     setRecomputing(false);
     setConfirmOpen(false);
     setRecomputeMsg(
@@ -82,7 +108,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
     );
   }
 
-  const saveButton = (
+  const saveButton = !canEdit ? null : (
     <div className="flex items-center gap-3 pt-2">
       <Button onClick={handleSave} disabled={saveState === "saving"} className="flex items-center gap-2">
         {saveState === "saving" ? (
@@ -136,6 +162,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
                   <Input
                     id="scholarship-year"
                     value={form.scholarshipYear}
+                    disabled={!canEdit}
                     onChange={(event) => set("scholarshipYear", event.target.value)}
                     placeholder="e.g. 2025/2026"
                   />
@@ -147,6 +174,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
                     type="number"
                     min={1}
                     value={form.intakeQuota}
+                    disabled={!canEdit}
                     onChange={(event) => set("intakeQuota", Number(event.target.value))}
                     placeholder="Number of scholarships"
                   />
@@ -157,6 +185,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
                     id="applications-open"
                     type="date"
                     value={form.appOpenDate}
+                    disabled={!canEdit}
                     onChange={(event) => set("appOpenDate", event.target.value)}
                   />
                 </div>
@@ -166,6 +195,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
                     id="applications-close"
                     type="date"
                     value={form.appCloseDate}
+                    disabled={!canEdit}
                     onChange={(event) => set("appCloseDate", event.target.value)}
                   />
                 </div>
@@ -175,6 +205,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
                     id="selection-deadline"
                     type="date"
                     value={form.selectionDeadline}
+                    disabled={!canEdit}
                     onChange={(event) => set("selectionDeadline", event.target.value)}
                   />
                 </div>
@@ -199,6 +230,7 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
                       min={0}
                       max={100}
                       value={form[key]}
+                      disabled={!canEdit}
                       aria-label={`${label} weight, percent`}
                       onChange={(event) => set(key, Number(event.target.value))}
                       className="w-20 text-right"
@@ -221,16 +253,23 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 {saveButton}
-                <Button
-                  variant="outline"
-                  disabled={!weightsValid || recomputing}
-                  onClick={() => { setRecomputeMsg(""); setConfirmOpen(true); }}
-                  className="flex items-center gap-2"
-                >
-                  <RefreshCw aria-hidden="true" className="h-4 w-4" />
-                  Recompute all scores
-                </Button>
+                {canEdit && (
+                  <Button
+                    variant="outline"
+                    disabled={!savedWeightsValid || recomputing}
+                    onClick={() => { setRecomputeMsg(""); setConfirmOpen(true); }}
+                    className="flex items-center gap-2"
+                  >
+                    <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                    Recompute all scores
+                  </Button>
+                )}
               </div>
+              {!canEdit && (
+                <p className="text-sm text-muted-foreground">
+                  Only a superadmin can change the weights or recompute scores.
+                </p>
+              )}
               {recomputeMsg && <p className="text-sm text-muted-foreground">{recomputeMsg}</p>}
             </TabsContent>
           </Tabs>
@@ -243,10 +282,15 @@ export default function ProgrammeScoringSheet({ settings }: { settings: AppSetti
             <DialogTitle>Recompute every applicant&apos;s score?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Every applicant is re-scored with the weights shown here ({form.scoringChildStatus} /{" "}
-            {form.scoringAcademic} / {form.scoringCharacter} / {form.scoringHardship}). Rankings will
-            change. Save the weights first if you want them kept.
+            Every applicant is re-scored with the saved weights ({savedWeights.join(" / ")}).
+            Rankings will change.
           </p>
+          {weightsDirty && (
+            <p className="text-sm text-destructive">
+              The weights in the form have not been saved, so they will not be used. Save them
+              first if you want this recompute to apply them.
+            </p>
+          )}
           <div className="mt-2 flex justify-end gap-2">
             <Button type="button" variant="outline" disabled={recomputing} onClick={() => setConfirmOpen(false)}>
               Cancel

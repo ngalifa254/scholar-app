@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getStaffFirestore } from "./staff-firestore";
 import { getStaffSession } from "./staff-auth";
+import { can, PERMISSION_DENIED } from "./access";
+import { isApplicantStatus, isBulkScholarStatus } from "./statuses";
 import { deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { isPhotoObjectPath } from "./photo-variants";
 import type { ApplicantStatus, ScholarStatus } from "@/types";
@@ -117,11 +119,11 @@ async function bulkSetStatus(
   which: BulkCollection,
   ids: string[],
   status: string,
-  allowed: readonly string[]
+  isAllowed: (value: unknown) => boolean
 ): Promise<BulkResult> {
   const unique = uniqueIds(ids);
   if (unique.length === 0) return { succeeded: 0, failed: 0, error: "Nothing was selected." };
-  if (!allowed.includes(status)) return { succeeded: 0, failed: unique.length, error: "That status is not allowed." };
+  if (!isAllowed(status)) return { succeeded: 0, failed: unique.length, error: "That status is not allowed." };
 
   // Requires a staff session, and throws to /login without one.
   const db = await getStaffFirestore();
@@ -139,14 +141,13 @@ async function bulkSetStatus(
 }
 
 export async function bulkUpdateApplicantStatus(ids: string[], status: ApplicantStatus): Promise<BulkResult> {
-  return bulkSetStatus("applicants", ids, status, ["pending", "reviewed", "selected", "rejected"]);
+  return bulkSetStatus("applicants", ids, status, isApplicantStatus);
 }
 
 export async function bulkUpdateScholarStatus(ids: string[], status: ScholarStatus): Promise<BulkResult> {
-  // Only the three statuses the action bar offers. "archived" is excluded on
-  // purpose: archiving copies a scholar into past beneficiaries and deletes the
-  // original, which is not a batched write.
-  return bulkSetStatus("scholars", ids, status, ["active", "completed", "deferred"]);
+  // Only the three statuses the action bar offers; see BULK_SCHOLAR_STATUSES
+  // for why "archived" is not one of them.
+  return bulkSetStatus("scholars", ids, status, isBulkScholarStatus);
 }
 
 /**
@@ -159,8 +160,8 @@ async function bulkDelete(which: BulkCollection, ids: string[]): Promise<BulkRes
 
   const session = await getStaffSession();
   if (!session) return { succeeded: 0, failed: unique.length, error: "Sign in required." };
-  if (session.role !== "superadmin") {
-    return { succeeded: 0, failed: unique.length, error: "Only a superadmin can delete records in bulk." };
+  if (!can(session.role, "records.bulk_delete")) {
+    return { succeeded: 0, failed: unique.length, error: PERMISSION_DENIED["records.bulk_delete"] };
   }
 
   const db = await getStaffFirestore();
