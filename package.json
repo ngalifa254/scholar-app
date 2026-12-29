@@ -15,7 +15,8 @@
     "backfill:thumbnails": "tsx scripts/backfill-thumbnails.ts",
     "desktop": "pnpm --filter wahome-foundation-student-center-desktop run desktop",
     "desktop:win": "pnpm --filter wahome-foundation-student-center-desktop run desktop:win",
-    "desktop:mac": "pnpm --filter wahome-foundation-student-center-desktop run desktop:mac"
+    "desktop:mac": "pnpm --filter wahome-foundation-student-center-desktop run desktop:mac",
+    "test": "node --import tsx --test src/lib/access.test.ts src/lib/statuses.test.ts src/lib/team-rules.test.ts src/lib/guards.test.ts"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.12",

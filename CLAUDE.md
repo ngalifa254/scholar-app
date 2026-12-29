@@ -152,26 +152,39 @@ requires a staff session.
   shared with the Wahome Foundation website's dashboard, so
   `src/lib/team-rules.ts` must stay in step with the website's
   `adminUserAccess.ts` and `adminTeam.ts`.
-- Roles are **`staff`** and **`superadmin`**. Only a superadmin can remove
-  another superadmin; the last superadmin cannot be removed; nobody can remove
-  their own account.
-- **Bulk delete is superadmin-only.** The action bar hides the button for
-  everyone else, and the server actions in `src/lib/bulk-actions.ts` check
-  `session.role === "superadmin"` again before deleting, because a server
-  action is a public endpoint. Bulk status changes need only a staff session.
+- Roles are **`staff`** and **`superadmin`**, and what each may do is the table
+  in `src/lib/access.ts`: one permission name per guarded action, every one of
+  them superadmin-only for now. Staff keep everything not in that table --
+  reading every record, creating, editing, uploading documents, single and bulk
+  status changes, and exporting. A superadmin also holds every **delete**
+  (single records included, and archiving a scholar, which deletes the scholar
+  record after copying it across), the **scoring weights** and **programme
+  settings**, and **team management**.
+- Each permission is enforced inside the server action, never only in the
+  component that renders the button: a server action is a public endpoint.
+  `permissionDenied` in `src/lib/staff-auth.ts` is the one-line guard an action
+  opens with. The UI hides what a role cannot do, but that is not the control.
+- Within team management: only a superadmin can remove another superadmin; the
+  last superadmin cannot be removed; nobody can remove their own account.
+- **Every delete is superadmin-only**, in bulk and one at a time. The lists
+  hide the button for everyone else, and the server actions check again before
+  deleting. Bulk status changes need only a staff session.
   A bulk delete also removes each record's photos, their thumbnails and its
   documents, but keeps any file a surviving record still points at — an
   applicant and the scholar made from them share photo and document URLs.
 - `/team` checks `canManageTeam` on the server and redirects anyone else to
   the dashboard. The user menu hides the entry, but that is not the control.
+  `canManageTeam` is derived from the role (`team.manage`), not stored: it was
+  once hardcoded `true`, which made that redirect unreachable and let any admin
+  add and remove team members.
 - **A record in `admins/{uid}` is the only way in.** There is no email
   allowlist. `FIREBASE_STAFF_EMAILS` has been removed: it let access be granted
   by editing an environment variable, outside the `/team` screen and whatever
   audit trail it leaves, and an address taken off the team was still let in
   until someone remembered to edit the variable too. Every admin may use the
   Student Center; there is no per-person scholarships permission.
-- **Clear all applicants is superadmin-only**, like bulk delete: the button is
-  hidden for everyone else and `clearApplicants` re-checks the role. The dialog
+- **Clear all applicants is superadmin-only**, like every other delete: the
+  button is hidden for everyone else and `clearApplicants` re-checks. The dialog
   also makes someone type `DELETE ALL`, which the action re-checks — not a
   permission check, since a direct caller can type it too, but it stops the most
   destructive action in the app from firing by accident. The phrase lives in
@@ -240,8 +253,11 @@ Each of four criteria is scored 0–100, then combined into a single
 Default weights are **40 / 30 / 20 / 10** (family situation / academic / character /
 hardship). They are stored in the `settings` document and are adjustable on the
 Scoring tab of the **Programme & scoring** sheet on the Applicants page, where
-they must add up to 100%. Recomputing every applicant's score is offered there
-and asks for confirmation first. `computeScore` in `src/lib/scoring.ts` uses
+they must add up to 100%. Saving them and recomputing are superadmin-only;
+staff see the sheet read-only. Recomputing every applicant's score is offered
+there and asks for confirmation first. `recomputeAllScores` reads the weights
+from `settings/1` and takes no argument, so the scores on screen are always
+explainable by what is saved: save first, then recompute. `computeScore` in `src/lib/scoring.ts` uses
 the 40/30/20/10 defaults.
 
 ## Planned, not built
@@ -258,6 +274,7 @@ These are not implemented — do not describe them as existing features:
 pnpm dev                 # development server
 pnpm build               # production build (what App Hosting runs)
 pnpm lint                # eslint
+pnpm test                # node:test unit tests (access rules, status guards)
 npx tsc --noEmit         # type check
 pnpm desktop             # run the Electron shell
 pnpm desktop:win         # build the Windows installer

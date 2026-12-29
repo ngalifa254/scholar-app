@@ -10,17 +10,20 @@ import {
   runFirestoreTransaction,
 } from "./firebase-rest";
 import { requireStaffSession } from "./staff-auth";
+import { can, PERMISSION_DENIED } from "./access";
 import { isStaffRole, removalBlocker, type TeamMember } from "./team-rules";
 
-const NO_PERMISSION = "You do not have permission to manage the team.";
+const NO_PERMISSION = PERMISSION_DENIED["team.manage"];
 
 export async function addTeamMember(input: {
   displayName: string;
   email: string;
   role: string;
 }): Promise<{ member?: TeamMember; needsPasswordEmail?: boolean; error?: string }> {
+  // Re-checked here, against the permission rather than the session's derived
+  // flag: this is a public endpoint, and hiding /team is not the control.
   const session = await requireStaffSession();
-  if (!session.canManageTeam) return { error: NO_PERMISSION };
+  if (!can(session.role, "team.manage")) return { error: NO_PERMISSION };
 
   const displayName = String(input?.displayName ?? "").trim();
   const email = String(input?.email ?? "").trim().toLowerCase();
@@ -76,7 +79,7 @@ export async function addTeamMember(input: {
 
 export async function removeTeamMember(targetUid: string): Promise<{ error?: string }> {
   const session = await requireStaffSession();
-  if (!session.canManageTeam) return { error: NO_PERMISSION };
+  if (!can(session.role, "team.manage")) return { error: NO_PERMISSION };
   if (typeof targetUid !== "string" || !targetUid || targetUid.length > 128 || targetUid.includes("/")) {
     return { error: "Choose a team member to remove." };
   }

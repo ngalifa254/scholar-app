@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 
 export default async function ScholarsPage() {
   const [scholars, session] = await Promise.all([getScholars(), requireStaffSession()]);
-  return <ScholarsClient initialScholars={scholars} canBulkDelete={session.role === "superadmin"} />;
+  return <ScholarsClient initialScholars={scholars} isSuperadmin={session.role === "superadmin"} />;
 }

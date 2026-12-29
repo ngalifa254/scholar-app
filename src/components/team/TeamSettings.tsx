@@ -35,7 +35,7 @@ export default function TeamSettings({ team }: { team: TeamOverview }) {
         <CardHeader><CardTitle>Team</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            You can use the Student Center, but your account is not on the team list yet. Ask a superadmin to add you before you manage other people.
+            You can use the Student Center, but only a superadmin can add or remove people. Ask one of them to make the change for you.
           </p>
         </CardContent>
       </Card>
@@ -161,7 +161,7 @@ export default function TeamSettings({ team }: { team: TeamOverview }) {
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              Staff can do everything except add or remove superadmins. New users get an email to set their own password.
+              Staff can read and edit records; a superadmin can also delete them, change the scoring weights and manage this team. New users get an email to set their own password.
             </p>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex gap-2">

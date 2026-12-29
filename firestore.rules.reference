@@ -19,9 +19,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // The Student Center accesses Firestore through authenticated Next.js
-    // server actions. Direct browser access is intentionally disabled;
-    // authorization is enforced by the server session, the shared `admins`
-    // collection and the staff-email allowlist.
+    // server actions. Direct browser access is intentionally disabled.
+    // Authorization is the server's: the signed `__session` cookie proves who
+    // is asking, a record in the shared `admins` collection decides whether
+    // they may use the app at all, and that record's `role` -- `staff` or
+    // `superadmin` -- decides what they may do (see src/lib/access.ts).
+    // There is no email allowlist: `FIREBASE_STAFF_EMAILS` was removed,
+    // because it granted access by environment variable, outside the /team
+    // screen and whatever audit trail it leaves.
     match /{document=**} {
       allow read, write: if false;
     }

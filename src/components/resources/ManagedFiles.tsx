@@ -13,9 +13,11 @@ interface Props {
   folder: FormDocumentFolder;
   initialFiles: ManagedFormFile[];
   search?: string;
+  /** Deleting a file is superadmin-only; `deleteManagedFormFile` re-checks. */
+  isSuperadmin?: boolean;
 }
 
-export default function ManagedFiles({ folder, initialFiles, search = "" }: Props) {
+export default function ManagedFiles({ folder, initialFiles, search = "", isSuperadmin = false }: Props) {
   const [files, setFiles] = useState(initialFiles);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [newName, setNewName] = useState("");
@@ -142,9 +144,11 @@ export default function ManagedFiles({ folder, initialFiles, search = "" }: Prop
                           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setRenameValue(file.name); setRenamingId(file.id); }} aria-label={`Rename ${file.name}`}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDeleteId(file.id)} aria-label={`Delete ${file.name}`}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {isSuperadmin && (
+                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDeleteId(file.id)} aria-label={`Delete ${file.name}`}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </>
                       )}
                     </div>

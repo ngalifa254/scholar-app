@@ -80,11 +80,11 @@ const BULK_STATUSES: Array<{ value: ScholarStatus; label: string }> = [
 
 interface Props {
   initialScholars: Scholar[];
-  /** Bulk delete is for superadmins only; the server action re-checks. */
-  canBulkDelete?: boolean;
+  /** Deleting and archiving are superadmin-only; the server actions re-check. */
+  isSuperadmin?: boolean;
 }
 
-export default function ScholarsClient({ initialScholars, canBulkDelete = false }: Props) {
+export default function ScholarsClient({ initialScholars, isSuperadmin = false }: Props) {
   const [scholars, setScholars] = useState<Scholar[]>(initialScholars);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ScholarStatus | "all">("all");
@@ -516,21 +516,29 @@ export default function ScholarsClient({ initialScholars, canBulkDelete = false 
                             </DropdownMenuItem>
                           ) : (
                             <>
-                              <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "archived" }); }}>
-                                <Archive className="mr-2 h-4 w-4" /> Archive to Past beneficiaries
-                              </DropdownMenuItem>
+                              {/* Archiving deletes the scholar record once it
+                                  has been copied across, so it is gated with
+                                  the deletes. Removing from the programme is an
+                                  ordinary status change. */}
+                              {isSuperadmin && (
+                                <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "archived" }); }}>
+                                  <Archive className="mr-2 h-4 w-4" /> Archive to Past beneficiaries
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "withdrawn" }); }}>
                                 <UserRoundX className="mr-2 h-4 w-4" /> Remove from program
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                             </>
                           )}
-                          <DropdownMenuItem
-                            className="text-destructive flex items-center gap-2"
-                            onClick={() => setDeleteTarget(scholar)}
-                          >
-                            <Trash2 className="w-4 h-4" /> Delete
-                          </DropdownMenuItem>
+                          {isSuperadmin && (
+                            <DropdownMenuItem
+                              className="text-destructive flex items-center gap-2"
+                              onClick={() => setDeleteTarget(scholar)}
+                            >
+                              <Trash2 className="w-4 h-4" /> Delete
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -572,7 +580,7 @@ export default function ScholarsClient({ initialScholars, canBulkDelete = false 
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
         </Button>
-        {canBulkDelete && (
+        {isSuperadmin && (
           <Button
             type="button"
             variant="outline"

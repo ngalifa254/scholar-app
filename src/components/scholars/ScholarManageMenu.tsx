@@ -13,9 +13,11 @@ import type { Scholar, ScholarStatus } from "@/types";
 
 interface Props {
   scholar: Scholar;
+  /** Archiving deletes the scholar record; `updateScholarProgramStatus` re-checks. */
+  canArchive?: boolean;
 }
 
-export default function ScholarManageMenu({ scholar }: Props) {
+export default function ScholarManageMenu({ scholar, canArchive = false }: Props) {
   const router = useRouter();
   const [pendingStatus, setPendingStatus] = useState<ScholarStatus | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,9 +65,11 @@ export default function ScholarManageMenu({ scholar }: Props) {
           </>
         ) : (
           <>
-            <DropdownMenuItem onSelect={() => setPendingStatus("archived")}>
-              <Archive className="h-4 w-4" /> Archive
-            </DropdownMenuItem>
+            {canArchive && (
+              <DropdownMenuItem onSelect={() => setPendingStatus("archived")}>
+                <Archive className="h-4 w-4" /> Archive
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => setPendingStatus("withdrawn")}

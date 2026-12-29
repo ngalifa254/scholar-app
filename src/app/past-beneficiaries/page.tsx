@@ -16,7 +16,7 @@ export default async function PastBeneficiariesPage() {
   return (
     <BeneficiariesClient
       initialBeneficiaries={beneficiaries}
-      canBulkDelete={session.role === "superadmin"}
+      isSuperadmin={session.role === "superadmin"}
     />
   );
 }

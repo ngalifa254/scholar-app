@@ -64,13 +64,13 @@ type SortKey = "firstName" | "highSchool" | "yearGraduated" | "currentStatus";
 
 interface Props {
   initialBeneficiaries: PastBeneficiary[];
-  /** Bulk delete is for superadmins only; the server action re-checks. */
-  canBulkDelete?: boolean;
+  /** Deleting is superadmin-only; the server actions re-check. */
+  isSuperadmin?: boolean;
 }
 
 export default function BeneficiariesClient({
   initialBeneficiaries,
-  canBulkDelete = false,
+  isSuperadmin = false,
 }: Props) {
   const [beneficiaries, setBeneficiaries] = useState<PastBeneficiary[]>(initialBeneficiaries);
   const [search, setSearch] = useState("");
@@ -407,13 +407,17 @@ export default function BeneficiariesClient({
                               <Pencil className="w-4 h-4" /> Edit
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            className="text-destructive flex items-center gap-2"
-                            onClick={() => setDeleteTarget(b)}
-                          >
-                            <Trash2 className="w-4 h-4" /> Delete
-                          </DropdownMenuItem>
+                          {isSuperadmin && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="text-destructive flex items-center gap-2"
+                                onClick={() => setDeleteTarget(b)}
+                              >
+                                <Trash2 className="w-4 h-4" /> Delete
+                              </DropdownMenuItem>
+                            </>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -441,7 +445,7 @@ export default function BeneficiariesClient({
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
         </Button>
-        {canBulkDelete && (
+        {isSuperadmin && (
           <Button
             type="button"
             variant="outline"
