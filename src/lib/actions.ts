@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getStaffFirestore } from "./staff-firestore";
-import { permissionDenied } from "./staff-auth";
+import { requirePermission } from "./staff-auth";
 import { isApplicantStatus, isScholarStatus } from "./statuses";
 import { getSettings } from "./db";
 import { privateFileUrl, uploadStaffFile, uploadStaffPhoto, deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
@@ -119,7 +119,7 @@ export async function updateApplicant(
 export async function deleteApplicant(
   id: string
 ): Promise<{ error?: string }> {
-  const denied = await permissionDenied("applicants.delete");
+  const denied = await requirePermission("applicants.delete");
   if (denied) return denied;
 
   const db = await getStaffFirestore();
@@ -141,7 +141,7 @@ export async function deleteApplicant(
 export async function clearApplicants(
   confirmation: string
 ): Promise<{ deletedCount?: number; fileDeleteFailures?: number; error?: string }> {
-  const denied = await permissionDenied("applicants.purge");
+  const denied = await requirePermission("applicants.purge");
   if (denied) return denied;
   if (confirmation !== CLEAR_APPLICANTS_CONFIRMATION) {
     return { error: `Type ${CLEAR_APPLICANTS_CONFIRMATION} to confirm.` };
@@ -429,7 +429,7 @@ export async function updateScholar(
 }
 
 export async function deleteScholar(id: string): Promise<{ error?: string }> {
-  const denied = await permissionDenied("scholars.delete");
+  const denied = await requirePermission("scholars.delete");
   if (denied) return denied;
 
   const db = await getStaffFirestore();
@@ -449,7 +449,7 @@ export async function updateScholarProgramStatus(
   // gated like one. The other statuses are ordinary field updates any member of
   // staff may make.
   if (status === "archived") {
-    const denied = await permissionDenied("scholars.archive");
+    const denied = await requirePermission("scholars.archive");
     if (denied) return denied;
   }
 
@@ -673,7 +673,7 @@ export async function updatePastBeneficiary(
 }
 
 export async function deletePastBeneficiary(id: string): Promise<{ error?: string }> {
-  const denied = await permissionDenied("beneficiaries.delete");
+  const denied = await requirePermission("beneficiaries.delete");
   if (denied) return denied;
 
   const db = await getStaffFirestore();
@@ -687,7 +687,7 @@ export async function deletePastBeneficiary(id: string): Promise<{ error?: strin
 export async function deleteFormTemplate(
   id: string
 ): Promise<{ error?: string }> {
-  const denied = await permissionDenied("resources.delete");
+  const denied = await requirePermission("resources.delete");
   if (denied) return denied;
 
   const db = await getStaffFirestore();
@@ -752,7 +752,7 @@ export async function renameManagedFormFile(
 }
 
 export async function deleteManagedFormFile(id: string): Promise<{ error?: string }> {
-  const denied = await permissionDenied("resources.delete");
+  const denied = await requirePermission("resources.delete");
   if (denied) return denied;
 
   const db = await getStaffFirestore();
@@ -773,7 +773,7 @@ export async function saveSettings(
 ): Promise<{ error?: string }> {
   // The scoring weights live in this document, and the weights decide who is
   // selected.
-  const denied = await permissionDenied("settings.edit");
+  const denied = await requirePermission("settings.edit");
   if (denied) return denied;
 
   const db = await getStaffFirestore();
@@ -810,7 +810,7 @@ export async function saveSettings(
  * therefore ignored: save first, then recompute.
  */
 export async function recomputeAllScores(): Promise<{ updated: number; error?: string }> {
-  const denied = await permissionDenied("scoring.recompute");
+  const denied = await requirePermission("scoring.recompute");
   if (denied) return { updated: 0, ...denied };
 
   const weights = await getSettings();

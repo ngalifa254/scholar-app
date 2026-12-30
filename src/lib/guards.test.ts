@@ -5,19 +5,20 @@
  * component that renders the button is not a check at all. The actions cannot
  * be imported here — they pull in `server-only`, the Firestore REST client and
  * a service account — so these tests read the source and assert that each
- * guarded export consults the permission table, and does so *before* it opens a
+ * guarded export calls `requirePermission`, and does so *before* it opens a
  * Firestore client.
  *
  * That makes them sensitive to how the code is written, which is the point:
  * they fail loudly if a guard is deleted, renamed or moved below the first
- * write. The behaviour of the table itself is covered by `access.test.ts`.
+ * write. How a permission resolves to a role is covered by
+ * `permissions.test.ts`, and the refusal wording by `access.test.ts`.
  */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PERMISSIONS } from "./access";
+import { GUARDED_PERMISSIONS } from "./access";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(root + path, "utf8");
@@ -54,7 +55,7 @@ for (const [name, permission] of GUARDED_ACTIONS) {
   test(`${name} refuses anyone without ${permission}`, () => {
     const source = body(actions, name);
     assert.ok(
-      source.includes(`permissionDenied("${permission}")`),
+      source.includes(`requirePermission("${permission}")`),
       `${name} does not check ${permission}`
     );
     assert.ok(
@@ -65,7 +66,7 @@ for (const [name, permission] of GUARDED_ACTIONS) {
 
   test(`${name} checks before it touches Firestore or Storage`, () => {
     const source = body(actions, name);
-    const guard = source.indexOf(`permissionDenied("${permission}")`);
+    const guard = source.indexOf(`requirePermission("${permission}")`);
     for (const reach of ["getStaffFirestore(", "uploadStaffFile(", "deleteStaffFile(", "deleteStaffPhoto("]) {
       const first = source.indexOf(reach);
       if (first !== -1) {
@@ -80,7 +81,7 @@ test("archiving a scholar is guarded, the other status changes are not", () => {
   // The guard has to be inside the `archived` branch: staff may still mark a
   // scholar completed, deferred or withdrawn.
   const branch = source.indexOf(`status === "archived"`);
-  const guard = source.indexOf(`permissionDenied("scholars.archive")`);
+  const guard = source.indexOf(`requirePermission("scholars.archive")`);
   assert.ok(branch !== -1 && guard !== -1 && branch < guard);
   assert.ok(source.indexOf("ref.delete()") > guard, "the record is deleted before the check");
 });
@@ -111,7 +112,7 @@ test("bulk delete stays superadmin-only", () => {
     assert.ok(body(bulkActions, name).includes("bulkDelete("), `${name} no longer goes through bulkDelete`);
   }
   const source = body(bulkActions, "bulkDelete");
-  const guard = source.indexOf(`can(session.role, "records.bulk_delete")`);
+  const guard = source.indexOf(`session.permissions.has("records.bulk_delete")`);
   assert.notEqual(guard, -1, "bulkDelete does not check records.bulk_delete");
   for (const reach of ["getStaffFirestore(", "deleteStaffFile(", "deleteStaffPhoto(", "commitInBatches("]) {
     const first = source.indexOf(reach);
@@ -131,17 +132,17 @@ test("both team actions re-check team.manage on the server", () => {
   for (const name of ["addTeamMember", "removeTeamMember"]) {
     const source = body(teamActions, name);
     assert.ok(
-      source.includes(`can(session.role, "team.manage")`),
+      source.includes(`session.permissions.has("team.manage")`),
       `${name} does not re-check team.manage`
     );
     assert.ok(source.includes("return { error: NO_PERMISSION }"), `${name} does not refuse`);
   }
 });
 
-test("canManageTeam is derived from the role, not hardcoded", () => {
+test("canManageTeam is derived from the resolved permissions, not hardcoded", () => {
   assert.ok(
-    staffAuth.includes(`canManageTeam: can(role, "team.manage")`),
-    "canManageTeam is no longer derived from the permission table"
+    staffAuth.includes(`canManageTeam: permissions.has("team.manage")`),
+    "canManageTeam is no longer derived from the resolved permissions"
   );
   assert.ok(!/canManageTeam:\s*true/.test(staffAuth), "canManageTeam is hardcoded true again");
 });
@@ -164,9 +165,9 @@ test("the three new-record pages check the session on the server", () => {
   }
 });
 
-test("every permission in the table is enforced somewhere", () => {
+test("every permission with wording of its own is enforced somewhere", () => {
   const enforced = actions + bulkActions + teamActions + staffAuth;
-  for (const permission of PERMISSIONS) {
+  for (const permission of GUARDED_PERMISSIONS) {
     assert.ok(
       enforced.includes(`"${permission}"`),
       `${permission} is declared but never checked in a server action`

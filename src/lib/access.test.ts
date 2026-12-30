@@ -1,69 +1,69 @@
 /**
- * The permission table. Run with `pnpm test`.
+ * The wording a refusal carries.
  *
- * `access.ts` is pure on purpose, so this is a plain unit test: no Firestore,
- * no session, no Next.js. The source-level test in `guards.test.ts` is what
- * checks that the server actions actually consult the table.
+ * `access.ts` is all that is left of the old role table: the model moved to
+ * `permissions.ts` and is tested there. What is tested here is that every
+ * permission a server action refuses has a sentence written for the person who
+ * hit it, and that the sentence does not read like a stack trace.
  */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PERMISSIONS, PERMISSION_DENIED, can, type Permission } from "./access";
-import type { StaffRole } from "./team-rules";
+import { GUARDED_PERMISSIONS, deniedMessage } from "./access";
+import { isPermission, resolvePermissions, type Permission } from "./permissions";
 
-test("a superadmin holds every permission", () => {
-  for (const permission of PERMISSIONS) {
-    assert.equal(can("superadmin", permission), true, `superadmin should hold ${permission}`);
+test("every guarded permission is a real permission", () => {
+  for (const permission of GUARDED_PERMISSIONS) {
+    assert.ok(isPermission(permission), `${permission} is not in the catalogue`);
   }
 });
 
-test("a staff member holds none of them", () => {
-  for (const permission of PERMISSIONS) {
-    assert.equal(can("staff", permission), false, `staff should not hold ${permission}`);
+test("every guarded permission is one a staff account does not hold", () => {
+  // A guard with wording like "only a superadmin can ..." in front of an action
+  // that staff can reach anyway would be a lie in the UI and dead code here.
+  const staff = resolvePermissions({ role: "staff" });
+  for (const permission of GUARDED_PERMISSIONS) {
+    assert.equal(staff.has(permission), false, `staff hold ${permission}, which is guarded`);
   }
 });
 
-test("the destructive actions are named, one by one", () => {
-  // Spelled out rather than looped, so that moving a permission to staff has to
-  // be a deliberate edit here as well as in the table.
-  const superadminOnly: Permission[] = [
+test("every guarded permission has a sentence of its own", () => {
+  for (const permission of GUARDED_PERMISSIONS) {
+    const message = deniedMessage(permission);
+    assert.ok(message.length > 0, `${permission} has no message`);
+    assert.ok(message.endsWith("."), `${permission}'s message is not a sentence`);
+    assert.ok(/^[A-Z]/.test(message), `${permission}'s message does not start a sentence`);
+    // It is shown in the UI, so it should not leak the permission name.
+    assert.ok(!message.includes(permission), `${permission}'s message quotes the permission name`);
+    assert.notEqual(
+      message,
+      deniedMessage("applicants.view"),
+      `${permission} falls through to the general message`
+    );
+  }
+});
+
+test("every action guarded in a server action has wording", () => {
+  // Named rather than derived: dropping one from access.ts should fail here,
+  // not silently fall back to the general sentence.
+  assert.deepEqual([...GUARDED_PERMISSIONS].sort(), [
     "applicants.delete",
     "applicants.purge",
-    "scholars.delete",
-    "scholars.archive",
     "beneficiaries.delete",
-    "resources.delete",
     "records.bulk_delete",
-    "settings.edit",
+    "resources.delete",
+    "scholars.archive",
+    "scholars.delete",
     "scoring.recompute",
+    "settings.edit",
     "team.manage",
-  ];
-  for (const permission of superadminOnly) {
-    assert.equal(can("staff", permission), false);
-    assert.equal(can("superadmin", permission), true);
-  }
-  assert.deepEqual([...PERMISSIONS].sort(), [...superadminOnly].sort(), "a permission was added or removed without updating this test");
+    "team.manage_superadmins",
+  ] as Permission[]);
 });
 
-test("no session, no role, nonsense role: refused", () => {
-  for (const permission of PERMISSIONS) {
-    assert.equal(can(null, permission), false);
-    assert.equal(can(undefined, permission), false);
-    // What a tampered or hand-edited `admins` record could carry.
-    assert.equal(can("SUPERADMIN" as StaffRole, permission), false);
-    assert.equal(can("admin" as StaffRole, permission), false);
-    assert.equal(can("" as StaffRole, permission), false);
-    assert.equal(can("__proto__" as StaffRole, permission), false);
-    assert.equal(can("constructor" as StaffRole, permission), false);
-  }
-});
-
-test("every permission has a refusal message for the person who hit it", () => {
-  for (const permission of PERMISSIONS) {
-    const message = PERMISSION_DENIED[permission];
-    assert.ok(message && message.length > 0, `${permission} has no message`);
-    assert.ok(message.endsWith("."), `${permission}'s message should be a sentence`);
-    // The message is shown in the UI, so it should not leak the permission name.
-    assert.ok(!message.includes(permission), `${permission}'s message quotes the permission name`);
-  }
+test("a permission with no wording of its own still refuses in a sentence", () => {
+  // Adding a guard must never produce an empty error, whatever is in the table.
+  const message = deniedMessage("documents.delete");
+  assert.ok(message.endsWith("."));
+  assert.ok(!message.includes("documents.delete"));
 });

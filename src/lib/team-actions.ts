@@ -10,10 +10,10 @@ import {
   runFirestoreTransaction,
 } from "./firebase-rest";
 import { requireStaffSession } from "./staff-auth";
-import { can, PERMISSION_DENIED } from "./access";
+import { deniedMessage } from "./access";
 import { isStaffRole, removalBlocker, type TeamMember } from "./team-rules";
 
-const NO_PERMISSION = PERMISSION_DENIED["team.manage"];
+const NO_PERMISSION = deniedMessage("team.manage");
 
 export async function addTeamMember(input: {
   displayName: string;
@@ -23,7 +23,7 @@ export async function addTeamMember(input: {
   // Re-checked here, against the permission rather than the session's derived
   // flag: this is a public endpoint, and hiding /team is not the control.
   const session = await requireStaffSession();
-  if (!can(session.role, "team.manage")) return { error: NO_PERMISSION };
+  if (!session.permissions.has("team.manage")) return { error: NO_PERMISSION };
 
   const displayName = String(input?.displayName ?? "").trim();
   const email = String(input?.email ?? "").trim().toLowerCase();
@@ -31,8 +31,11 @@ export async function addTeamMember(input: {
   if (!displayName || displayName.length > 120) return { error: "Enter a name of up to 120 characters." };
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email address." };
   if (!isStaffRole(role)) return { error: "Choose a role." };
-  if (role === "superadmin" && session.role !== "superadmin") {
-    return { error: "Only a superadmin can add another superadmin." };
+  // The last role comparison in a server action, now a named permission. It
+  // is unreachable while team.manage is superadmin-only, and kept because that
+  // is a fact about today's role table rather than about this action.
+  if (role === "superadmin" && !session.permissions.has("team.manage_superadmins")) {
+    return { error: deniedMessage("team.manage_superadmins") };
   }
 
   let createdUid: string | undefined;
@@ -79,7 +82,7 @@ export async function addTeamMember(input: {
 
 export async function removeTeamMember(targetUid: string): Promise<{ error?: string }> {
   const session = await requireStaffSession();
-  if (!can(session.role, "team.manage")) return { error: NO_PERMISSION };
+  if (!session.permissions.has("team.manage")) return { error: NO_PERMISSION };
   if (typeof targetUid !== "string" || !targetUid || targetUid.length > 128 || targetUid.includes("/")) {
     return { error: "Choose a team member to remove." };
   }
