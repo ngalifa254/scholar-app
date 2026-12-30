@@ -1,79 +1,42 @@
 /**
- * Who may take which action.
+ * What a refused action says to the person who hit it.
  *
- * A stopgap, not the full permission model: the names below are the ones the
- * access-control audit proposed, so that the later, finer-grained model can
- * adopt them unchanged, but today every one of them is simply superadmin-only.
- * The point of the indirection is that each call site states *what* it is
- * guarding instead of repeating `role === "superadmin"`, and that there is one
- * table to change when a permission moves.
+ * This file used to hold the model as well: a table mapping each of the two
+ * roles to a set of permissions, read by a `can(role, permission)` function.
+ * The model now lives in `permissions.ts`, the catalogue shared with the
+ * website's dashboard, and is resolved per request from `admins/{uid}.roles`
+ * and the `roles` collection by `requirePermission` in `staff-auth.ts`. A role
+ * is no longer one of two names with a hardcoded answer, so a table keyed by
+ * the role name can no longer express one.
  *
- * Deliberately free of Firestore, Storage and `server-only` imports: the table
- * is a pure function of the role, so it can be unit-tested, used from the
- * proxy, and imported by client components to hide a control.
+ * What is left is the wording, which is a different concern from the rule and
+ * the reason this module still exists: a refusal is read by a member of staff
+ * who was trying to do something, so it names who can do the thing rather than
+ * which permission they lack.
  *
- * Hiding a control is never the check. Every permission here is also enforced
- * in the server action or page that performs the action, because a server
- * action is a public endpoint.
+ * Pure, like `permissions.ts`: no Firestore, no Storage, no `server-only`.
+ *
+ * Hiding a control is never the check. Every permission below is enforced in
+ * the server action that performs the work, because a server action is a
+ * public endpoint.
  */
 
-import type { StaffRole } from "./team-rules";
+import type { Permission } from "./permissions";
 
-export const PERMISSIONS = [
-  /** Delete one applicant record. */
-  "applicants.delete",
-  /** Delete every applicant record at once. */
-  "applicants.purge",
-  /** Delete one scholar record. */
-  "scholars.delete",
-  /** Archive a scholar: copies them into past beneficiaries and deletes the scholar. */
-  "scholars.archive",
-  /** Delete one past beneficiary record. */
-  "beneficiaries.delete",
-  /** Delete a form template or a managed file, and the Storage object behind it. */
-  "resources.delete",
-  /** Delete records in bulk from a list's action bar. */
-  "records.bulk_delete",
-  /** Change programme dates, the intake quota, org details and the scoring weights. */
-  "settings.edit",
-  /** Rewrite `total_score` on every applicant. */
-  "scoring.recompute",
-  /** Add and remove members of the shared `admins` collection. */
-  "team.manage",
-] as const;
-
-export type Permission = (typeof PERMISSIONS)[number];
+export type { Permission };
 
 /**
- * The whole model, for now: a superadmin may do all of it and a staff member
- * none of it. Staff keep everything not named here — reading every record,
- * creating, editing, uploading documents, changing a single status, bulk
- * status changes and exporting.
- */
-const ROLE_PERMISSIONS: ReadonlyMap<StaffRole, ReadonlySet<Permission>> = new Map([
-  ["staff", new Set<Permission>()],
-  ["superadmin", new Set<Permission>(PERMISSIONS)],
-]);
-
-/**
- * Whether a role may take an action. Anything that is not one of the two known
- * roles is refused.
+ * The permissions this app guards at a named call site today, each with the
+ * sentence that call site returns.
  *
- * A Map rather than an object, because `role` comes from a Firestore document
- * that a person edits by hand: on an object literal, a role of `"__proto__"`
- * or `"constructor"` reaches `Object.prototype` and throws on `.has` instead
- * of being refused. A `Map` has no such keys.
+ * The catalogue is longer than this list. A permission missing from here is
+ * not unguarded -- most of the catalogue describes reads and edits that any
+ * admin may make, and `applicants.purge` and `records.bulk_delete` are checked
+ * through their own wording below -- it simply has no action that refuses it
+ * yet. `deniedMessage` falls back to a general sentence, so adding a guard
+ * cannot produce an empty error.
  */
-export function can(role: StaffRole | null | undefined, permission: Permission): boolean {
-  if (!role) return false;
-  return ROLE_PERMISSIONS.get(role)?.has(permission) ?? false;
-}
-
-/**
- * The message a refused action returns. Written for the person who hit it, so
- * it says who can do the thing rather than what the permission is called.
- */
-export const PERMISSION_DENIED: Record<Permission, string> = {
+const MESSAGES: Partial<Record<Permission, string>> = {
   "applicants.delete": "Only a superadmin can delete an applicant.",
   "applicants.purge": "Only a superadmin can clear all applicants.",
   "scholars.delete": "Only a superadmin can delete a scholar.",
@@ -84,4 +47,18 @@ export const PERMISSION_DENIED: Record<Permission, string> = {
   "settings.edit": "Only a superadmin can change programme and scoring settings.",
   "scoring.recompute": "Only a superadmin can recompute every applicant's score.",
   "team.manage": "You do not have permission to manage the team.",
+  "team.manage_superadmins": "Only a superadmin can add another superadmin.",
 };
+
+/** The permissions with wording of their own, for the tests to walk. */
+export const GUARDED_PERMISSIONS = Object.keys(MESSAGES) as Permission[];
+
+/**
+ * Said to someone whose role does not carry the permission they needed.
+ *
+ * Deliberately vague where there is no bespoke sentence: the caller already
+ * knows what they clicked, and the permission's name is of no use to them.
+ */
+export function deniedMessage(permission: Permission): string {
+  return MESSAGES[permission] ?? "You do not have permission to do that.";
+}

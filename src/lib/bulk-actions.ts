@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getStaffFirestore } from "./staff-firestore";
 import { getStaffSession } from "./staff-auth";
-import { can, PERMISSION_DENIED } from "./access";
+import { deniedMessage } from "./access";
 import { isApplicantStatus, isBulkScholarStatus } from "./statuses";
 import { deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { isPhotoObjectPath } from "./photo-variants";
@@ -160,8 +160,8 @@ async function bulkDelete(which: BulkCollection, ids: string[]): Promise<BulkRes
 
   const session = await getStaffSession();
   if (!session) return { succeeded: 0, failed: unique.length, error: "Sign in required." };
-  if (!can(session.role, "records.bulk_delete")) {
-    return { succeeded: 0, failed: unique.length, error: PERMISSION_DENIED["records.bulk_delete"] };
+  if (!session.permissions.has("records.bulk_delete")) {
+    return { succeeded: 0, failed: unique.length, error: deniedMessage("records.bulk_delete") };
   }
 
   const db = await getStaffFirestore();

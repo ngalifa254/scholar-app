@@ -22,8 +22,15 @@ service cloud.firestore {
     // server actions. Direct browser access is intentionally disabled.
     // Authorization is the server's: the signed `__session` cookie proves who
     // is asking, a record in the shared `admins` collection decides whether
-    // they may use the app at all, and that record's `role` -- `staff` or
-    // `superadmin` -- decides what they may do (see src/lib/access.ts).
+    // they may use the app at all, and that record's `role` and `roles` fields
+    // decide what they may do, resolved against the permission catalogue in
+    // src/lib/permissions.ts (see src/lib/staff-auth.ts).
+    //
+    // The `roles` collection, which holds a permission list per role id, is
+    // read the same way: from the server, with the service account, and only
+    // for a role id the app does not define in code. It needs no browser
+    // access either, and it must not be given any -- a browser that could
+    // write `roles/{roleId}` could grant itself a permission.
     // There is no email allowlist: `FIREBASE_STAFF_EMAILS` was removed,
     // because it granted access by environment variable, outside the /team
     // screen and whatever audit trail it leaves.

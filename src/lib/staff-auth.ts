@@ -12,7 +12,16 @@ import {
   type StaffSessionClaims,
 } from "./session-cookie";
 import { isStaffRole, type StaffRole } from "./team-rules";
-import { can, PERMISSION_DENIED, type Permission } from "./access";
+import { deniedMessage } from "./access";
+import { isUsableRoleId } from "./role-ids";
+import {
+  customRoleIds,
+  readRoleIds,
+  readRolePermissions,
+  resolvePermissions,
+  type AdminPermissionRecord,
+  type Permission,
+} from "./permissions";
 
 export {
   STAFF_SESSION_COOKIE,
@@ -20,40 +29,95 @@ export {
   createStaffSessionToken,
 };
 
-export type StaffSession = StaffSessionClaims & {
+export type StaffAccess = {
+  /** The legacy single-role field, still the only role the UI shows. */
   role: StaffRole;
+  /** The role ids on the record, empty before the migration runs. */
+  roles: readonly string[];
+  /** Everything this account may do, resolved from the roles above. */
+  permissions: ReadonlySet<Permission>;
   canManageTeam: boolean;
   /** From the `admins` record. */
   displayName: string;
 };
 
-export type StaffAccess = Pick<StaffSession, "role" | "canManageTeam" | "displayName">;
+export type StaffSession = StaffSessionClaims & StaffAccess;
 
 /**
- * Decides who may use the Student Center: a record in the shared `admins`
- * collection, which is also the website dashboard's team list, and nothing
- * else. Every admin may use the Student Center; there is no per-person
- * scholarships permission. What they may *do* once inside is the role's
- * business: see `access.ts`.
+ * Decides who may use the Student Center, and what they may do inside it.
+ *
+ * Admission is a record in the shared `admins` collection, which is also the
+ * website dashboard's team list, and nothing else. Every admin may use the
+ * Student Center; there is no per-person scholarships permission.
  *
  * There is no email allowlist any more. `FIREBASE_STAFF_EMAILS` used to let an
  * address in without an `admins` record, which meant access could be granted by
  * editing an environment variable, outside the team screen and its audit trail,
  * and that an address removed from the team was still let in until someone
  * remembered to edit the variable too.
+ *
+ * What they may *do* is resolved here too, by `resolvePermissions` in
+ * `permissions.ts`, from the record's `roles` array and -- only for a role id
+ * this app does not define in code -- the `roles` collection. The rules, in
+ * the order they are applied:
+ *
+ * - a superadmin, by either the legacy `role` field or the `superadmin` role
+ *   id, holds every permission in the catalogue;
+ * - otherwise the role ids are unioned, a built-in id answering from code and
+ *   any other from `roles/{roleId}`;
+ * - a record with no usable `roles` array falls back to the legacy `role`,
+ *   so an account works unchanged before the migration reaches it;
+ * - anything else -- an unknown role id, a role document that is missing or
+ *   empty -- resolves to no permissions at all, and is refused.
+ *
+ * Two reads at most, and one for every account this app has today: the
+ * built-in roles are answered from code, so the `roles` collection is touched
+ * only by a record naming an id that is not built in.
  */
 export async function resolveStaffAccess(uid: string): Promise<StaffAccess | null> {
   const db = await getStaffFirestore();
   const record = await db.collection("admins").doc(uid).get();
-  const data = record.exists ? record.data() : undefined;
-  const role = data?.role;
+  if (!record.exists) return null;
+  const data = record.data() as AdminPermissionRecord & { displayName?: unknown };
+  const role = data.role;
   if (!isStaffRole(role)) return null;
-  const name = typeof data?.displayName === "string" ? data.displayName.trim() : "";
-  // Derived from the role, never a constant. It was hardcoded `true`, which
-  // made /team's redirect unreachable and let any admin add and remove team
-  // members -- and removing one deletes their Firebase Auth account, so it
-  // ended their access to the website's dashboard as well.
-  return { role, canManageTeam: can(role, "team.manage"), displayName: name };
+
+  /*
+   * Only an id this app does not define in code needs a read, and only one
+   * that could be a document id at all: these come from a field edited by
+   * hand, and `firebase-rest.ts` builds a URL out of them. See `role-ids.ts`.
+   */
+  const pending = customRoleIds(data).filter(isUsableRoleId);
+  let customRoles: Map<string, readonly string[]> | undefined;
+  if (pending.length > 0) {
+    customRoles = new Map<string, readonly string[]>();
+    const roleDocs = await Promise.all(
+      pending.map((roleId) => db.collection("roles").doc(roleId).get())
+    );
+    for (const roleDoc of roleDocs) {
+      if (!roleDoc.exists) continue;
+      customRoles.set(roleDoc.id, readRolePermissions(roleDoc.data()?.permissions));
+    }
+  }
+
+  const permissions = resolvePermissions(data, customRoles);
+  // A record whose roles resolve to nothing is not an admin as far as the
+  // server is concerned, so it is not one here either. Refusing the session
+  // outright beats admitting someone to a shell where every action fails.
+  if (permissions.size === 0) return null;
+
+  const name = typeof data.displayName === "string" ? data.displayName.trim() : "";
+  // Derived, never a constant. It was hardcoded `true`, which made /team's
+  // redirect unreachable and let any admin add and remove team members -- and
+  // removing one deletes their Firebase Auth account, so it ended their access
+  // to the website's dashboard as well.
+  return {
+    role,
+    roles: readRoleIds(data),
+    permissions,
+    canManageTeam: permissions.has("team.manage"),
+    displayName: name,
+  };
 }
 
 // Cached per request, so one page load checks the team list once.
@@ -88,12 +152,18 @@ export async function requireStaffApiSession(): Promise<StaffSession | null> {
  * the action itself. A staff session is not enough and never was:
  * `getStaffFirestore()` answers "is this anybody at all", which is a different
  * question from "may this person delete a child's record".
+ *
+ * The permissions are resolved per request, not read off the session cookie.
+ * The cookie says who someone is; what they may do is whatever the `admins`
+ * record says right now, so that removing a role takes effect on the next
+ * action rather than when the cookie expires. `getStaffSession` is cached for
+ * the request, so several guards in one action cost one read between them.
  */
-export async function permissionDenied(
+export async function requirePermission(
   permission: Permission
 ): Promise<{ error: string } | null> {
   const session = await getStaffSession();
   if (!session) return { error: "Sign in required." };
-  if (!can(session.role, permission)) return { error: PERMISSION_DENIED[permission] };
+  if (!session.permissions.has(permission)) return { error: deniedMessage(permission) };
   return null;
 }

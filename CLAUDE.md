@@ -105,7 +105,9 @@ requires a staff session.
   optimiser does not send — the stored thumbnail is the optimisation.
 - **Firestore collections:** `applicants`, `scholars`, `past_beneficiaries`,
   `form_templates`, `form_documents`, `settings` (single doc `1`), and the
-  shared `admins` collection.
+  shared `admins` and `roles` collections. `roles` is read only for a role id
+  that is not one of the six built into `src/lib/permissions.ts`, so today it
+  is never read at all.
 
 ## Hosting and deployment
 
@@ -152,18 +154,40 @@ requires a staff session.
   shared with the Wahome Foundation website's dashboard, so
   `src/lib/team-rules.ts` must stay in step with the website's
   `adminUserAccess.ts` and `adminTeam.ts`.
-- Roles are **`staff`** and **`superadmin`**, and what each may do is the table
-  in `src/lib/access.ts`: one permission name per guarded action, every one of
-  them superadmin-only for now. Staff keep everything not in that table --
-  reading every record, creating, editing, uploading documents, single and bulk
-  status changes, and exporting. A superadmin also holds every **delete**
+- **The permission catalogue is `src/lib/permissions.ts`**, and the website
+  repository owns it: its `functions/src/permissions.ts` is the canonical copy,
+  and this one is kept in step by hand. The direction is forced -- the
+  website's Cloud Functions tsconfig sets `rootDir` to its own `src` and so
+  cannot import out of it. `src/lib/permissions-drift.test.ts` compares the two
+  whenever both repositories are checked out side by side, and skips when they
+  are not. Two differences are declared in the file and allowed by that test:
+  `resources.manage` is split into `resources.edit` and `resources.delete`, and
+  nine more Student Center names are superadmin-only here than the canonical
+  list yet records.
+- Roles are still **`staff`** and **`superadmin`** in the `role` field, and the
+  six role ids in `BUILT_IN_ROLES` are what a `roles` array may name:
+  `superadmin`, `staff-legacy`, and the four that are **assigned to nobody**
+  (`race-coordinator`, `finance`, `scholarship-officer`, `viewer`), each a
+  subset of `staff-legacy` so that seeding one cannot widen anything. Staff
+  keep reading every record, creating, editing, uploading documents, single and
+  bulk status changes, and exporting. A superadmin also holds every **delete**
   (single records included, and archiving a scholar, which deletes the scholar
   record after copying it across), the **scoring weights** and **programme
   settings**, and **team management**.
+- **Permissions are resolved per request**, by `resolveStaffAccess` in
+  `src/lib/staff-auth.ts`, from `admins/{uid}`: a superadmin by either the
+  `role` field or the role id holds everything; otherwise the `roles` array is
+  unioned, a built-in id answering from code and any other from
+  `roles/{roleId}`; a record with no usable `roles` array falls back to the
+  legacy `role`; anything else resolves to nothing and is refused a session.
+  A built-in role's permissions are never read from Firestore, so editing a
+  seeded `roles` document cannot widen one. The session cookie says who someone
+  is and never what they may do.
 - Each permission is enforced inside the server action, never only in the
   component that renders the button: a server action is a public endpoint.
-  `permissionDenied` in `src/lib/staff-auth.ts` is the one-line guard an action
-  opens with. The UI hides what a role cannot do, but that is not the control.
+  `requirePermission` in `src/lib/staff-auth.ts` is the one-line guard an action
+  opens with, and `src/lib/access.ts` holds only the sentence a refusal returns.
+  The UI hides what a role cannot do, but that is not the control.
 - Within team management: only a superadmin can remove another superadmin; the
   last superadmin cannot be removed; nobody can remove their own account.
 - **Every delete is superadmin-only**, in bulk and one at a time. The lists
