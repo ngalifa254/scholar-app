@@ -156,14 +156,16 @@ requires a staff session.
   `adminUserAccess.ts` and `adminTeam.ts`.
 - **The permission catalogue is `src/lib/permissions.ts`**, and the website
   repository owns it: its `functions/src/permissions.ts` is the canonical copy,
-  and this one is kept in step by hand. The direction is forced -- the
-  website's Cloud Functions tsconfig sets `rootDir` to its own `src` and so
-  cannot import out of it. `src/lib/permissions-drift.test.ts` compares the two
-  whenever both repositories are checked out side by side, and skips when they
-  are not. Two differences are declared in the file and allowed by that test:
-  `resources.manage` is split into `resources.edit` and `resources.delete`, and
-  nine more Student Center names are superadmin-only here than the canonical
-  list yet records.
+  and this one is a verbatim copy of it bar the header comment. The direction
+  is forced -- the website's Cloud Functions tsconfig sets `rootDir` to its own
+  `src` and so cannot import out of it -- and the two apps deploy separately,
+  so nothing enforces the copy at build time.
+  `src/lib/permissions-drift.test.ts` does instead: it compares every name,
+  summary, app, role and the superadmin-only list whenever both repositories
+  are checked out side by side, and skips when they are not. **There are no
+  declared differences, and adding one is a last resort** -- it is a promise to
+  reconcile later, and only worth making when a change has to ship in one
+  repository before the other.
 - Roles are still **`staff`** and **`superadmin`** in the `role` field, and the
   six role ids in `BUILT_IN_ROLES` are what a `roles` array may name:
   `superadmin`, `staff-legacy`, and the four that are **assigned to nobody**

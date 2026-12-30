@@ -2,38 +2,34 @@
  * The permission catalogue, copied from the website repository.
  *
  * The Wahome Foundation website owns this list: its
- * functions/src/permissions.ts is the canonical copy. The direction is forced
- * -- the website's Cloud Functions tsconfig sets rootDir to its own src and so
- * cannot import out of it -- and this file is a synchronised copy, identical
- * apart from the differences set out below. permissions-drift.test.ts reads
- * the canonical file and fails on any other difference.
+ * functions/src/permissions.ts is the canonical copy, and everything below is
+ * a verbatim copy of it bar this comment. The direction is forced -- the
+ * website's Cloud Functions tsconfig sets rootDir to its own src and so cannot
+ * import out of it -- and the two apps deploy separately, so nothing enforces
+ * the copy at build time. permissions-drift.test.ts reads the canonical file
+ * and compares every name, summary, app, role and the superadmin-only list,
+ * and skips when the website repository is not checked out beside this one.
  *
- * Both apps draw their permission names from one list because they share the
- * Firestore `admins` collection. A role has to mean the same thing on both
- * sides of it.
+ * There are no declared differences. There were two: resources.manage split
+ * into resources.edit and resources.delete, and nine more Student Center names
+ * withheld from staff-legacy than the canonical list recorded. The website has
+ * adopted both, so the copy is exact again -- which is the state to keep it in,
+ * because the two apps share the Firestore `admins` collection and a role has to
+ * mean the same thing on both sides of it.
  *
- * Two deliberate differences:
- *
- * 1. resources.manage is split into resources.edit and resources.delete.
- *    Deleting a form template or a managed file is already guarded separately
- *    from uploading and renaming one here, so a single "manage" permission
- *    cannot describe a role that may upload but not delete -- which is exactly
- *    what scholarship-officer is meant to be. The website needs the same split;
- *    until it lands there, this is the difference the drift test allows.
- *
- * 2. SUPERADMIN_ONLY_PERMISSIONS carries nine more Student Center names. The
- *    canonical list predates this app putting every delete, the programme
- *    settings and the scoring weights behind the superadmin role. staff-legacy
- *    has to describe what a staff account may do now, so that migrating an
- *    account onto it hands nothing back.
+ * The names come straight from the two audits: the website's
+ * docs/rbac-audit.md section 6, and this repository's docs/rbac-audit.md
+ * section 8.1. They are reproduced verbatim, including the snake_case verbs
+ * ("records.bulk_delete"), because both repositories' planning documents
+ * already refer to them by those names.
  *
  * Deliberately free of `server-only`, Firestore and Storage imports: pure data
  * and pure functions, so the proxy, a client component and a unit test can all
  * read it. Keep it pure.
  *
  * Phase 1 changes nothing about who may do what. BUILT_IN_ROLES["staff-legacy"]
- * is a snapshot of what a "staff" account can already do, and "superadmin"
- * holds everything, exactly as it did.
+ * is a snapshot of what a "staff" account can do in both apps, and
+ * "superadmin" holds everything, exactly as it did.
  */
 
 /** Which admin tool a permission belongs to. */
@@ -237,51 +233,42 @@ const PERMISSION_NAMES: ReadonlySet<string> = new Set<string>(PERMISSIONS);
  * Everything else in the catalogue is available to a "staff" account in one
  * app or the other, so staff-legacy is the catalogue minus these fourteen.
  *
- * The canonical copy in the website repository lists five. The nine marked
- * below are Student Center's, and they are the one place where this file says
- * something the canonical copy does not yet say: they were put behind the
- * superadmin role after that list was written, and staff-legacy has to be an
- * accurate snapshot of what a staff account may do, not of what it could do
- * before. Grant one of these back here and the next person migrated onto
- * staff-legacy quietly regains it.
+ * The first five are the website's, from docs/rbac-audit.md section 5. The
+ * nine below them are Student Center's, and they are newer than the audit that
+ * named them: scholar-app put every single-record delete, archiving a scholar,
+ * the programme settings and the scoring weights behind the superadmin role
+ * after this list was first written, so its own audit's section 6 table -- bulk
+ * delete, clear-all and superadmin membership -- no longer describes the
+ * difference between its roles.
+ *
+ * Adding them here changes nothing about the dashboard, which enforces no
+ * Student Center permission: it makes staff-legacy an accurate statement of
+ * what a staff account may do, so that migrating an account onto it hands
+ * nothing back. Grant one of these to staff-legacy and the next account
+ * migrated quietly regains an action scholar-app refuses it.
  */
 export const SUPERADMIN_ONLY_PERMISSIONS: readonly Permission[] = [
+  /*
+   * In catalogue order, so that the catalogue minus staff-legacy is this list
+   * exactly. The nine from Student Center are applicants.delete,
+   * scholars.archive, scholars.delete, beneficiaries.delete,
+   * resources.delete, settings.edit, scoring.edit, scoring.recompute and
+   * team.manage.
+   */
   "admins.create.superadmin",
   "admins.remove.superadmin",
+  "applicants.delete",
   "applicants.purge",
+  "scholars.archive",
+  "scholars.delete",
+  "beneficiaries.delete",
+  "resources.delete",
+  "settings.edit",
+  "scoring.edit",
+  "scoring.recompute",
   "records.bulk_delete",
+  "team.manage",
   "team.manage_superadmins",
-
-  // Student Center, superadmin-only since "Put the destructive actions behind
-  // the superadmin role, server-side". Every delete, the settings and the
-  // weights; see src/lib/actions.ts and src/lib/team-actions.ts.
-  "applicants.delete",
-  "scholars.delete",
-  "scholars.archive",
-  "beneficiaries.delete",
-  "resources.delete",
-  "settings.edit",
-  "scoring.edit",
-  "scoring.recompute",
-  "team.manage",
-];
-
-/**
- * The nine above that the canonical catalogue does not yet mark.
- *
- * Named so the drift test can allow exactly this difference and no other. When
- * the website's list catches up, this becomes empty and the test says so.
- */
-export const SUPERADMIN_ONLY_AHEAD_OF_WEBSITE: readonly Permission[] = [
-  "applicants.delete",
-  "scholars.delete",
-  "scholars.archive",
-  "beneficiaries.delete",
-  "resources.delete",
-  "settings.edit",
-  "scoring.edit",
-  "scoring.recompute",
-  "team.manage",
 ];
 
 const SUPERADMIN_ONLY: ReadonlySet<string> =
@@ -389,8 +376,8 @@ const SCHOLARSHIP_OFFICER_PERMISSIONS: readonly Permission[] = [
   "resources.view",
   /*
    * Upload and rename, not delete. resources.manage used to carry deletion
-   * with it, which made this role impossible to express; the split is the
-   * reason it now reads as one permission rather than two.
+   * with it, which made this role impossible to express: an officer who may
+   * tidy the resource library should not be able to empty it.
    */
   "resources.edit",
 ];
@@ -441,10 +428,11 @@ export const BUILT_IN_ROLES: Readonly<Record<BuiltInRoleId, RoleDefinition>> = {
   "staff-legacy": {
     name: "Staff (legacy)",
     description:
-      "What a staff account can do: read everything, create and edit records, " +
-      "upload documents, change a status one row or many at a time, and " +
-      "export. No deletes of any kind, no archiving, no clearing all " +
-      "applicants, no programme or scoring settings, and no team management.",
+      "What a staff account can do: read everything, create and edit " +
+      "records, confirm payments, upload documents, change a status one row " +
+      "or many at a time, and export. It grants and removes no superadmin, " +
+      "and in Student Center it deletes nothing, archives nothing, and " +
+      "changes neither the programme settings nor the scoring weights.",
     permissions: PERMISSIONS.filter((name) => !SUPERADMIN_ONLY.has(name)),
     builtIn: true,
   },

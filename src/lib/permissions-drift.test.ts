@@ -13,9 +13,12 @@
  * not drift. What it catches is the case that matters -- both repositories
  * present, someone editing one of them, and the difference going unnoticed.
  *
- * The two deliberate differences are declared below, as data. When the website
- * adopts either of them, these tests fail and say so, which is how the
- * exception gets removed rather than quietly outliving its reason.
+ * There are no declared exceptions. The two differences this test was written
+ * to hold -- the `resources.manage` split and the nine Student Center names
+ * withheld from staff-legacy -- have both been adopted by the website, so the
+ * comparison is now exact. Keep it that way: an exception here is a promise to
+ * reconcile later, and the only reason to add one is that a change has to ship
+ * in one repository before the other.
  */
 
 import { test } from "node:test";
@@ -27,21 +30,9 @@ import {
   BUILT_IN_ROLE_IDS,
   PERMISSIONS,
   PERMISSION_CATALOGUE,
-  SUPERADMIN_ONLY_AHEAD_OF_WEBSITE,
   SUPERADMIN_ONLY_PERMISSIONS,
+  UNASSIGNED_BUILT_IN_ROLE_IDS,
 } from "./permissions";
-
-/**
- * The permission this app splits in two, and what it splits into.
- *
- * Student Center guards deleting a form template separately from uploading
- * one, so it cannot express the officer role with a single "manage".
- */
-const SPLIT = {
-  canonical: "resources.manage",
-  into: ["resources.edit", "resources.delete"],
-  summary: "Upload, rename and delete templates and managed files",
-} as const;
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -65,8 +56,9 @@ type Catalogue = {
   PERMISSIONS: readonly string[];
   PERMISSION_CATALOGUE: ReadonlyArray<{ name: string; app: string; summary: string }>;
   SUPERADMIN_ONLY_PERMISSIONS: readonly string[];
-  BUILT_IN_ROLES: Record<string, { permissions: readonly string[] }>;
+  BUILT_IN_ROLES: Record<string, { name: string; permissions: readonly string[] }>;
   BUILT_IN_ROLE_IDS: readonly string[];
+  UNASSIGNED_BUILT_IN_ROLE_IDS: readonly string[];
 };
 
 /**
@@ -82,58 +74,27 @@ async function canonical(): Promise<Catalogue> {
   return (await import(pathToFileURL(path).href)) as Catalogue;
 }
 
-/** Both copies' summaries, by name. */
-function summaries(entries: ReadonlyArray<{ name: string; summary: string }>) {
-  return new Map(entries.map((entry) => [entry.name, entry.summary]));
-}
-
 test("the canonical catalogue is where this file expects it", { skip }, () => {
   assert.ok(path && readFileSync(path, "utf8").includes("PERMISSION_CATALOGUE"));
 });
 
-test("no permission is added, removed or renamed, bar the one split", { skip }, async () => {
+test("both copies name exactly the same permissions", { skip }, async () => {
   const theirs = await canonical();
-  const expected = theirs.PERMISSIONS.flatMap((name) =>
-    name === SPLIT.canonical ? [...SPLIT.into] : [name]
-  );
   assert.deepEqual(
     [...PERMISSIONS].sort(),
-    [...expected].sort(),
+    [...theirs.PERMISSIONS].sort(),
     "the two catalogues no longer name the same permissions"
   );
-  assert.ok(
-    !PERMISSIONS.includes(SPLIT.canonical as never),
-    `${SPLIT.canonical} is back; it was split into ${SPLIT.into.join(" and ")}`
-  );
+  // In the same order, too: SUPERADMIN_ONLY_PERMISSIONS is kept in catalogue
+  // order on both sides, which only means anything if the order matches.
+  assert.deepEqual([...PERMISSIONS], [...theirs.PERMISSIONS], "the catalogue order differs");
 });
 
-test("the split is still a difference the website has not made", { skip }, async () => {
+test("every permission means the same thing in both copies", { skip }, async () => {
   const theirs = await canonical();
-  assert.ok(
-    theirs.PERMISSIONS.includes(SPLIT.canonical),
-    `the website has dropped ${SPLIT.canonical}: reconcile the two catalogues and ` +
-      "delete the SPLIT exception from this test"
-  );
-  for (const name of SPLIT.into) {
-    assert.ok(
-      !theirs.PERMISSIONS.includes(name),
-      `the website now defines ${name} itself: drop the SPLIT exception and compare directly`
-    );
-  }
-  // The thing being split has not changed meaning underneath us.
-  assert.equal(
-    summaries(theirs.PERMISSION_CATALOGUE).get(SPLIT.canonical),
-    SPLIT.summary,
-    `${SPLIT.canonical} has been reworded; check the split still describes it`
-  );
-});
-
-test("every shared permission means the same thing in both copies", { skip }, async () => {
-  const theirs = await canonical();
-  const theirSummaries = summaries(theirs.PERMISSION_CATALOGUE);
+  const theirSummaries = new Map(theirs.PERMISSION_CATALOGUE.map((e) => [e.name, e.summary]));
   const theirApps = new Map(theirs.PERMISSION_CATALOGUE.map((e) => [e.name, e.app]));
   for (const entry of PERMISSION_CATALOGUE) {
-    if ((SPLIT.into as readonly string[]).includes(entry.name)) continue;
     assert.equal(
       entry.summary,
       theirSummaries.get(entry.name),
@@ -143,80 +104,29 @@ test("every shared permission means the same thing in both copies", { skip }, as
   }
 });
 
-test("the split halves belong to Student Center and describe the whole", { skip }, () => {
-  const ours = summaries(PERMISSION_CATALOGUE);
-  for (const name of SPLIT.into) {
-    const entry = PERMISSION_CATALOGUE.find((candidate) => candidate.name === name);
-    assert.ok(entry, `${name} is missing`);
-    assert.equal(entry.app, "student-center");
-    assert.ok(ours.get(name)!.length > 0);
-  }
-});
-
 test("the same roles exist, granting the same permissions", { skip }, async () => {
   const theirs = await canonical();
   assert.deepEqual([...BUILT_IN_ROLE_IDS].sort(), [...theirs.BUILT_IN_ROLE_IDS].sort());
+  assert.deepEqual(
+    [...UNASSIGNED_BUILT_IN_ROLE_IDS].sort(),
+    [...theirs.UNASSIGNED_BUILT_IN_ROLE_IDS].sort(),
+    "the two copies disagree about which roles are assigned to nobody"
+  );
   for (const id of BUILT_IN_ROLE_IDS) {
-    if (id === "superadmin" || id === "staff-legacy") continue; // Derived; checked below.
-    const expected = theirs.BUILT_IN_ROLES[id].permissions.flatMap((name) =>
-      // The officer uploads and renames; it does not delete. That is the whole
-      // point of the split, and the only role the split touches.
-      name === SPLIT.canonical ? ["resources.edit"] : [name]
-    );
+    assert.equal(BUILT_IN_ROLES[id].name, theirs.BUILT_IN_ROLES[id].name, `${id} is named differently`);
     assert.deepEqual(
       [...BUILT_IN_ROLES[id].permissions].sort(),
-      [...expected].sort(),
+      [...theirs.BUILT_IN_ROLES[id].permissions].sort(),
       `the ${id} role differs between the two copies`
     );
   }
 });
 
-test("the superadmin-only list differs by exactly the nine declared names", { skip }, async () => {
+test("both copies withhold the same permissions from staff", { skip }, async () => {
   const theirs = await canonical();
-  const expected = new Set<string>([
-    ...theirs.SUPERADMIN_ONLY_PERMISSIONS,
-    ...SUPERADMIN_ONLY_AHEAD_OF_WEBSITE,
-  ]);
   assert.deepEqual(
-    [...SUPERADMIN_ONLY_PERMISSIONS].sort(),
-    [...expected].sort(),
-    "the two copies disagree about what a staff account may not do, beyond the declared nine"
+    [...SUPERADMIN_ONLY_PERMISSIONS],
+    [...theirs.SUPERADMIN_ONLY_PERMISSIONS],
+    "the two copies disagree about what a staff account may not do"
   );
-  // Every name the website withholds, this app withholds too. The reverse is
-  // the declared difference; this direction would be a hole.
-  for (const name of theirs.SUPERADMIN_ONLY_PERMISSIONS) {
-    assert.ok(
-      SUPERADMIN_ONLY_PERMISSIONS.includes(name as never),
-      `the website withholds ${name} from staff and this app does not`
-    );
-  }
-});
-
-test("the nine are still ahead of the website, not behind it", { skip }, async () => {
-  const theirs = await canonical();
-  const caughtUp = SUPERADMIN_ONLY_AHEAD_OF_WEBSITE.filter((name) =>
-    theirs.SUPERADMIN_ONLY_PERMISSIONS.includes(name)
-  );
-  assert.deepEqual(
-    caughtUp,
-    [],
-    `the website now withholds ${caughtUp.join(", ")} as well: remove ${caughtUp.length === 1 ? "it" : "them"} ` +
-      "from SUPERADMIN_ONLY_AHEAD_OF_WEBSITE in permissions.ts"
-  );
-});
-
-test("staff-legacy is derived the same way in both copies", { skip }, async () => {
-  const theirs = await canonical();
-  const theirStaff = new Set(theirs.BUILT_IN_ROLES["staff-legacy"].permissions);
-  const ourStaff = new Set<string>(BUILT_IN_ROLES["staff-legacy"].permissions);
-  // Everything this app withholds beyond the website's own list, plus the split.
-  const allowed = new Set<string>([...SUPERADMIN_ONLY_AHEAD_OF_WEBSITE, SPLIT.canonical, ...SPLIT.into]);
-  for (const name of theirStaff) {
-    if (allowed.has(name)) continue;
-    assert.ok(ourStaff.has(name), `staff hold ${name} on the website but not here`);
-  }
-  for (const name of ourStaff) {
-    if (allowed.has(name)) continue;
-    assert.ok(theirStaff.has(name), `staff hold ${name} here but not on the website`);
-  }
 });
