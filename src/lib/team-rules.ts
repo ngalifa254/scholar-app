@@ -1,5 +1,11 @@
 // Same rules as the website's functions/src/adminUserAccess.ts and adminTeam.ts.
 // Both apps share the Firestore `admins` collection, so keep the two in step.
+//
+// Only `isStaffRole` is called here now: Student Center stopped writing to
+// `admins` when /team became a signpost to the dashboard's Team & roles
+// screen. `toTeamMember` and `removalBlocker` stay because this file is a
+// mirror of the website's rules and team-rules.test.ts holds it to them -- the
+// shape is the contract, not whether this app happens to use every part of it.
 
 export type StaffRole = "staff" | "superadmin";
 

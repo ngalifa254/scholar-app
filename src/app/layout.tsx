@@ -33,6 +33,10 @@ export const viewport: Viewport = {
 // Reading the session here is what makes the user menu possible, and it is why
 // every page renders on demand. getStaffSession is cached per request, so the
 // pages below reuse this one lookup rather than making their own.
+//
+// It is also where the resolved permissions enter the browser, once, for the
+// components that decide which buttons to draw. They are checked again on the
+// server by every action and page that acts on one; see PermissionProvider.
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -44,9 +48,9 @@ export default async function RootLayout({
         email: session.email,
         displayName: session.displayName,
         role: session.role,
-        canManageTeam: session.canManageTeam,
       }
     : null;
+  const permissions = session ? [...session.permissions] : [];
 
   return (
     <html
@@ -55,7 +59,9 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="h-full flex antialiased">
-        <AppShell user={user}>{children}</AppShell>
+        <AppShell user={user} permissions={permissions}>
+          {children}
+        </AppShell>
       </body>
     </html>
   );

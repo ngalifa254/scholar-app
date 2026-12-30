@@ -8,6 +8,7 @@ import {
   Loader2,
   ExternalLink,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
@@ -25,10 +26,13 @@ const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }>
   withdrawn: { label: "Removed from program", className: "bg-brick-soft text-destructive" },
 };
 
-interface Props { scholar: Scholar; isSuperadmin?: boolean }
+interface Props { scholar: Scholar }
 
-export default function ScholarDetailClient({ scholar, isSuperadmin = false }: Props) {
+export default function ScholarDetailClient({ scholar }: Props) {
   const cfg = STATUS_CONFIG[scholar.status] ?? STATUS_CONFIG.active;
+  // Archiving copies the scholar across and deletes the original, so it is its
+  // own permission; `updateScholarProgramStatus` checks it again.
+  const canArchive = useCan("scholars.archive");
 
   const [reportUrls, setReportUrls] = useState<Record<1 | 2 | 3, string | undefined>>({
     1: scholar.term1ReportUrl,
@@ -75,7 +79,7 @@ export default function ScholarDetailClient({ scholar, isSuperadmin = false }: P
             <ArrowLeft className="w-4 h-4" /> Scholars
           </Link>
         </Button>
-        <ScholarManageMenu scholar={scholar} canArchive={isSuperadmin} />
+        <ScholarManageMenu scholar={scholar} canArchive={canArchive} />
       </div>
 
       <ProfileBand

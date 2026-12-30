@@ -13,6 +13,7 @@ import {
   Download,
   Loader2,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import {
@@ -64,14 +65,12 @@ type SortKey = "firstName" | "highSchool" | "yearGraduated" | "currentStatus";
 
 interface Props {
   initialBeneficiaries: PastBeneficiary[];
-  /** Deleting is superadmin-only; the server actions re-check. */
-  isSuperadmin?: boolean;
 }
 
-export default function BeneficiariesClient({
-  initialBeneficiaries,
-  isSuperadmin = false,
-}: Props) {
+export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
+  // Both server actions re-check these; the buttons only follow.
+  const canDelete = useCan("beneficiaries.delete");
+  const canBulkDelete = useCan("records.bulk_delete");
   const [beneficiaries, setBeneficiaries] = useState<PastBeneficiary[]>(initialBeneficiaries);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<BeneficiaryStatus | "all">("all");
@@ -407,7 +406,7 @@ export default function BeneficiariesClient({
                               <Pencil className="w-4 h-4" /> Edit
                             </Link>
                           </DropdownMenuItem>
-                          {isSuperadmin && (
+                          {canDelete && (
                             <>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
@@ -445,7 +444,7 @@ export default function BeneficiariesClient({
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
         </Button>
-        {isSuperadmin && (
+        {canBulkDelete && (
           <Button
             type="button"
             variant="outline"

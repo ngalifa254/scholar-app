@@ -16,7 +16,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { GUARDED_PERMISSIONS } from "./access";
 
@@ -25,7 +25,6 @@ const read = (path: string) => readFileSync(root + path, "utf8");
 
 const actions = read("src/lib/actions.ts");
 const bulkActions = read("src/lib/bulk-actions.ts");
-const teamActions = read("src/lib/team-actions.ts");
 const staffAuth = read("src/lib/staff-auth.ts");
 
 /** The source of one function, from its signature to the next top-level one. */
@@ -128,14 +127,22 @@ test("a bulk status change needs only a staff session", () => {
   assert.ok(source.includes("getStaffFirestore()"), "a bulk status change no longer requires a session");
 });
 
-test("both team actions re-check team.manage on the server", () => {
-  for (const name of ["addTeamMember", "removeTeamMember"]) {
-    const source = body(teamActions, name);
+test("this app has no server action that writes to the team list", () => {
+  // /team is a signpost to the website dashboard now, and the two actions that
+  // used to write to `admins` are gone with it. The strongest guard on a
+  // public endpoint is not having the endpoint: `removeTeamMember` deleted a
+  // Firebase Auth account, which ended that person's access to the dashboard
+  // too. Granting and revoking happens in one place, where it is logged.
+  assert.ok(!existsSync(root + "src/lib/team-actions.ts"), "team-actions.ts is back");
+  assert.ok(
+    !existsSync(root + "src/components/team/TeamSettings.tsx"),
+    "the duplicate team screen is back"
+  );
+  for (const path of ["src/lib/actions.ts", "src/lib/bulk-actions.ts"]) {
     assert.ok(
-      source.includes(`session.permissions.has("team.manage")`),
-      `${name} does not re-check team.manage`
+      !/collection\("admins"\)/.test(read(path)),
+      `${path} writes to admins; team membership is the dashboard's to change`
     );
-    assert.ok(source.includes("return { error: NO_PERMISSION }"), `${name} does not refuse`);
   }
 });
 
@@ -148,25 +155,35 @@ test("canManageTeam is derived from the resolved permissions, not hardcoded", ()
 });
 
 test("/team redirects anyone who may not manage the team", () => {
+  // Still guarded even though it only holds a link: sending someone to a
+  // screen that would refuse them is worse than not offering it.
   const page = read("src/app/team/page.tsx");
-  assert.ok(page.includes("await requireStaffSession()"));
-  assert.ok(page.includes(`if (!session.canManageTeam) redirect("/")`), "the redirect is gone");
+  assert.ok(
+    page.includes(`await requirePageAccess("team.manage")`),
+    "the /team guard is gone"
+  );
 });
 
 test("the three new-record pages check the session on the server", () => {
-  for (const path of [
-    "src/app/applicants/new/page.tsx",
-    "src/app/scholars/new/page.tsx",
-    "src/app/past-beneficiaries/new/page.tsx",
+  // They fetch nothing, so without this the proxy's cookie check would be the
+  // whole of it. `requirePageAccess` is `requireStaffSession` plus the
+  // section's view permission, so it is still the session check it was.
+  for (const [path, permission] of [
+    ["src/app/applicants/new/page.tsx", "applicants.view"],
+    ["src/app/scholars/new/page.tsx", "scholars.view"],
+    ["src/app/past-beneficiaries/new/page.tsx", "beneficiaries.view"],
   ]) {
     const page = read(path);
     assert.ok(!page.startsWith(`"use client"`), `${path} is a client component, so it cannot check`);
-    assert.ok(page.includes("await requireStaffSession()"), `${path} does not check the session`);
+    assert.ok(
+      page.includes(`await requirePageAccess("${permission}")`),
+      `${path} does not check the session`
+    );
   }
 });
 
 test("every permission with wording of its own is enforced somewhere", () => {
-  const enforced = actions + bulkActions + teamActions + staffAuth;
+  const enforced = actions + bulkActions + staffAuth;
   for (const permission of GUARDED_PERMISSIONS) {
     assert.ok(
       enforced.includes(`"${permission}"`),

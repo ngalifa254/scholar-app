@@ -56,8 +56,6 @@ test("every action guarded in a server action has wording", () => {
     "scholars.delete",
     "scoring.recompute",
     "settings.edit",
-    "team.manage",
-    "team.manage_superadmins",
   ] as Permission[]);
 });
 

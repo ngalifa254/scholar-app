@@ -20,6 +20,7 @@ import {
   ArrowLeft,
   ClipboardList,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
@@ -135,15 +136,16 @@ function DocLink({ url }: { url?: string }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 interface Props {
-  /** Deleting a template or a managed file is superadmin-only; the actions re-check. */
-  isSuperadmin?: boolean;
   initialForms: FormTemplate[];
   scholars: Scholar[];
   applicants: Applicant[];
   initialFiles: ManagedFormFile[];
 }
 
-export default function ResourcesClient({ initialForms, scholars, applicants, initialFiles, isSuperadmin = false }: Props) {
+export default function ResourcesClient({ initialForms, scholars, applicants, initialFiles }: Props) {
+  // `deleteFormTemplate` re-checks; ManagedFiles asks the same question of its
+  // own buttons rather than taking the answer as a prop.
+  const canDelete = useCan("resources.delete");
   const [forms, setForms] = useState<FormTemplate[]>(initialForms);
   const [view, setView] = useState<FolderKey | "home">("home");
   const [submissionsTab, setSubmissionsTab] = useState<"scholars" | "applicants">("scholars");
@@ -502,7 +504,7 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
                               <DropdownMenuItem className="flex items-center gap-2">
                                 <Archive className="w-4 h-4" /> Archive
                               </DropdownMenuItem>
-                              {isSuperadmin && (
+                              {canDelete && (
                                 <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
@@ -543,7 +545,6 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
 
       <ManagedFiles
         key={view}
-        isSuperadmin={isSuperadmin}
         folder={view as FormDocumentFolder}
         initialFiles={initialFiles.filter((file) => file.folder === view)}
         search={folderSearch}
