@@ -16,11 +16,23 @@ type KpiData = {
   lastApplicationDate: string;
 };
 
+/**
+ * `null` means "not this person's to see", and is deliberately not an empty
+ * array or a zeroed `KpiData`: an empty list reads as "there are none", which
+ * is a different and wrong statement. A section with nothing behind it is not
+ * drawn at all.
+ */
 interface Props {
-  scholars: Scholar[];
-  pendingApplicants: Applicant[];
-  selectedApplicants: Applicant[];
-  kpi: KpiData;
+  scholars: Scholar[] | null;
+  applications: {
+    kpi: KpiData;
+    pending: Applicant[];
+    selected: Applicant[];
+  } | null;
+  /** `applicants.create`; the page and the create action both check it. */
+  canAddApplicant: boolean;
+  /** `scholars.create`, for the one link here that goes to /scholars/new. */
+  canAddScholar: boolean;
 }
 
 const PHOTO_LIMIT = 6;
@@ -48,33 +60,58 @@ function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-export default function DashboardClient({ scholars, pendingApplicants, selectedApplicants, kpi }: Props) {
+export default function DashboardClient({
+  scholars,
+  applications,
+  canAddApplicant,
+  canAddScholar,
+}: Props) {
+  // Built from the halves this person can actually see, so a role that reads
+  // only one of them is not told the other is empty.
+  const summary = [
+    scholars && plural(scholars.length, "scholar", "scholars") + " on the programme",
+    applications && plural(applications.kpi.pending, "application", "applications") + " waiting for review",
+  ].filter(Boolean);
+
   return (
     <main className="min-w-0 flex-1 pb-12">
       <header className="flex flex-wrap items-end justify-between gap-4 px-5 pb-6 pt-7 sm:px-8 lg:px-10">
         <div>
           <h1 className="text-3xl font-bold leading-tight sm:text-4xl">Dashboard</h1>
-          <p className="mt-1 text-[15px] text-muted-foreground">
-            {plural(scholars.length, "scholar", "scholars")} on the programme,{" "}
-            {plural(kpi.pending, "application", "applications")} waiting for review
-          </p>
+          {summary.length > 0 && (
+            <p className="mt-1 text-[15px] text-muted-foreground">{summary.join(", ")}</p>
+          )}
         </div>
-        <Button asChild>
-          <Link href="/applicants/new">
-            <UserPlus className="h-4 w-4" /> Add applicant
-          </Link>
-        </Button>
+        {canAddApplicant && (
+          <Button asChild>
+            <Link href="/applicants/new">
+              <UserPlus className="h-4 w-4" /> Add applicant
+            </Link>
+          </Button>
+        )}
       </header>
 
-      <ClassPhoto scholars={scholars} />
+      {!scholars && !applications && (
+        <section className="px-5 pb-6 sm:px-8 lg:px-10">
+          <p className="text-[15px] text-muted-foreground">
+            This account reads neither applicants nor scholars, so there is nothing to
+            summarise here. Everything it can open is in the sidebar.
+          </p>
+        </section>
+      )}
 
+      {scholars && <ClassPhoto scholars={scholars} canAddScholar={canAddScholar} />}
+
+      {applications && (
       <section aria-labelledby="applications-heading" className="mt-12 px-5 sm:px-8 lg:px-10">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h2 id="applications-heading" className="text-2xl font-bold">
-            {plural(kpi.totalApplicants, "application", "applications")}
+            {plural(applications.kpi.totalApplicants, "application", "applications")}
           </h2>
-          {kpi.lastApplicationDate && (
-            <p className="text-sm text-muted-foreground">Latest received {formatDate(kpi.lastApplicationDate)}</p>
+          {applications.kpi.lastApplicationDate && (
+            <p className="text-sm text-muted-foreground">
+              Latest received {formatDate(applications.kpi.lastApplicationDate)}
+            </p>
           )}
         </div>
         <ul className="mt-4 grid grid-cols-2 gap-1 overflow-hidden rounded-lg md:flex">
@@ -82,13 +119,15 @@ export default function DashboardClient({ scholars, pendingApplicants, selectedA
             <li
               key={stage.key}
               className="md:min-w-32"
-              style={{ flexGrow: Math.max(kpi[stage.key], 0.01), flexBasis: 0 }}
+              style={{ flexGrow: Math.max(applications.kpi[stage.key], 0.01), flexBasis: 0 }}
             >
               <Link
                 href={`/applicants?status=${stage.key}`}
                 className={`group flex h-full min-h-24 flex-col justify-between p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground ${stage.className}`}
               >
-                <span className="font-heading text-3xl font-bold leading-none">{kpi[stage.key]}</span>
+                <span className="font-heading text-3xl font-bold leading-none">
+                  {applications.kpi[stage.key]}
+                </span>
                 <span className="mt-3 text-sm font-medium underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-current">
                   {stage.label}
                 </span>
@@ -97,15 +136,17 @@ export default function DashboardClient({ scholars, pendingApplicants, selectedA
           ))}
         </ul>
       </section>
+      )}
 
+      {applications && (
       <div className="mt-12 grid grid-cols-1 gap-x-14 gap-y-12 px-5 sm:px-8 lg:px-10 xl:grid-cols-2">
         <ApplicantList
           title="Review next"
           empty="Every application has been reviewed."
-          applicants={pendingApplicants}
-          total={kpi.pending}
+          applicants={applications.pending}
+          total={applications.kpi.pending}
           href="/applicants?status=pending"
-          linkLabel={`See all ${kpi.pending} waiting`}
+          linkLabel={`See all ${applications.kpi.pending} waiting`}
           meta={(applicant) => (
             <span className="text-sm text-muted-foreground">
               {applicant.appliedDate ? formatDate(applicant.appliedDate) : "No date"}
@@ -115,10 +156,10 @@ export default function DashboardClient({ scholars, pendingApplicants, selectedA
         <ApplicantList
           title="Selected applicants"
           empty="Nobody has been selected yet. Open a reviewed applicant to select them."
-          applicants={selectedApplicants}
-          total={kpi.selected}
+          applicants={applications.selected}
+          total={applications.kpi.selected}
           href="/applicants?status=selected"
-          linkLabel={`See all ${kpi.selected} selected`}
+          linkLabel={`See all ${applications.kpi.selected} selected`}
           meta={(applicant) =>
             applicant.totalScore > 0 ? (
               <span className="font-heading text-xl font-bold">
@@ -131,22 +172,25 @@ export default function DashboardClient({ scholars, pendingApplicants, selectedA
           }
         />
       </div>
+      )}
     </main>
   );
 }
 
-function ClassPhoto({ scholars }: { scholars: Scholar[] }) {
+function ClassPhoto({ scholars, canAddScholar }: { scholars: Scholar[]; canAddScholar: boolean }) {
   if (scholars.length === 0) {
     return (
       <section className="bg-sky px-5 py-14 sm:px-8 lg:px-10">
         <h2 className="text-2xl font-bold">No scholars yet</h2>
-        <p className="mt-1">
-          Select an applicant and add them to scholars, or{" "}
-          <Link href="/scholars/new" className="font-medium underline underline-offset-4">
-            add a scholar directly
-          </Link>
-          .
-        </p>
+        {canAddScholar && (
+          <p className="mt-1">
+            Select an applicant and add them to scholars, or{" "}
+            <Link href="/scholars/new" className="font-medium underline underline-offset-4">
+              add a scholar directly
+            </Link>
+            .
+          </p>
+        )}
       </section>
     );
   }

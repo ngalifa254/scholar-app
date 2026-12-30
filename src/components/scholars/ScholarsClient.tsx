@@ -86,8 +86,12 @@ interface Props {
 export default function ScholarsClient({ initialScholars }: Props) {
   // Archiving has its own permission because it deletes the scholar record
   // once it has been copied across; `updateScholarProgramStatus` re-checks it.
+  const canCreate = useCan("scholars.create");
+  const canEdit = useCan("scholars.edit");
   const canDelete = useCan("scholars.delete");
   const canArchive = useCan("scholars.archive");
+  const canExport = useCan("records.export");
+  const canBulkEdit = useCan("records.bulk_edit");
   const canBulkDelete = useCan("records.bulk_delete");
   const [scholars, setScholars] = useState<Scholar[]>(initialScholars);
   const [search, setSearch] = useState("");
@@ -284,25 +288,29 @@ export default function ScholarsClient({ initialScholars }: Props) {
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={exportingView || filtered.length === 0}
-            onClick={handleExportView}
-            className="gap-1.5"
-          >
-            {exportingView ? (
-              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download aria-hidden="true" className="h-4 w-4" />
-            )}
-            Export
-          </Button>
-          <Button asChild>
-            <Link href="/scholars/new" className="flex items-center gap-1.5">
-              <UserPlus className="w-4 h-4" /> Add scholar
-            </Link>
-          </Button>
+          {canExport && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportingView || filtered.length === 0}
+              onClick={handleExportView}
+              className="gap-1.5"
+            >
+              {exportingView ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download aria-hidden="true" className="h-4 w-4" />
+              )}
+              Export
+            </Button>
+          )}
+          {canCreate && (
+            <Button asChild>
+              <Link href="/scholars/new" className="flex items-center gap-1.5">
+                <UserPlus className="w-4 h-4" /> Add scholar
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -413,10 +421,14 @@ export default function ScholarsClient({ initialScholars }: Props) {
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
-                  No scholars found.{" "}
-                  <Link href="/scholars/new" className="text-primary underline">
-                    Add the first one.
-                  </Link>
+                  No scholars found.{canCreate && (
+                    <>
+                      {" "}
+                      <Link href="/scholars/new" className="text-primary underline">
+                        Add the first one.
+                      </Link>
+                    </>
+                  )}
                 </TableCell>
               </TableRow>
             ) : (
@@ -505,19 +517,23 @@ export default function ScholarsClient({ initialScholars }: Props) {
                               <Eye className="w-4 h-4" /> View
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link
-                              href={`/scholars/${scholar.id}/edit`}
-                              className="flex items-center gap-2"
-                            >
-                              <Pencil className="w-4 h-4" /> Edit
-                            </Link>
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem asChild>
+                              <Link
+                                href={`/scholars/${scholar.id}/edit`}
+                                className="flex items-center gap-2"
+                              >
+                                <Pencil className="w-4 h-4" /> Edit
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuSeparator />
                           {scholar.status === "withdrawn" || scholar.status === "archived" ? (
-                            <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "active" }); }}>
-                              <RotateCcw className="mr-2 h-4 w-4" /> Restore to active
-                            </DropdownMenuItem>
+                            canEdit && (
+                              <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "active" }); }}>
+                                <RotateCcw className="mr-2 h-4 w-4" /> Restore to active
+                              </DropdownMenuItem>
+                            )
                           ) : (
                             <>
                               {/* Removing from the programme is an ordinary
@@ -527,9 +543,11 @@ export default function ScholarsClient({ initialScholars }: Props) {
                                   <Archive className="mr-2 h-4 w-4" /> Archive to Past beneficiaries
                                 </DropdownMenuItem>
                               )}
-                              <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "withdrawn" }); }}>
-                                <UserRoundX className="mr-2 h-4 w-4" /> Remove from program
-                              </DropdownMenuItem>
+                              {canEdit && (
+                                <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "withdrawn" }); }}>
+                                  <UserRoundX className="mr-2 h-4 w-4" /> Remove from program
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator />
                             </>
                           )}
@@ -558,30 +576,34 @@ export default function ScholarsClient({ initialScholars }: Props) {
         busy={bulkBusy}
         onClear={selection.clear}
       >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" disabled={bulkBusy} className="gap-1.5">
-              <Tag aria-hidden="true" className="h-3.5 w-3.5" /> Set status
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {BULK_STATUSES.map((item) => (
-              <DropdownMenuItem key={item.value} onClick={() => handleBulkStatus(item.value)}>
-                {item.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={bulkBusy}
-          onClick={handleBulkExport}
-          className="gap-1.5"
-        >
-          <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
-        </Button>
+        {canBulkEdit && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" size="sm" disabled={bulkBusy} className="gap-1.5">
+                <Tag aria-hidden="true" className="h-3.5 w-3.5" /> Set status
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {BULK_STATUSES.map((item) => (
+                <DropdownMenuItem key={item.value} onClick={() => handleBulkStatus(item.value)}>
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {canExport && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bulkBusy}
+            onClick={handleBulkExport}
+            className="gap-1.5"
+          >
+            <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
+          </Button>
+        )}
         {canBulkDelete && (
           <Button
             type="button"

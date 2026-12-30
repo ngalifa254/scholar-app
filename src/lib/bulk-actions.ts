@@ -123,9 +123,19 @@ async function bulkSetStatus(
 ): Promise<BulkResult> {
   const unique = uniqueIds(ids);
   if (unique.length === 0) return { succeeded: 0, failed: 0, error: "Nothing was selected." };
+
+  // Triage is staff work, so `records.bulk_edit` is in staff-legacy and this
+  // refuses far fewer people than the bulk delete below. It still has to be
+  // asked: a read-only role holds neither, and a server action is a public
+  // endpoint whatever the action bar is showing.
+  const session = await getStaffSession();
+  if (!session) return { succeeded: 0, failed: unique.length, error: "Sign in required." };
+  if (!session.permissions.has("records.bulk_edit")) {
+    return { succeeded: 0, failed: unique.length, error: deniedMessage("records.bulk_edit") };
+  }
+
   if (!isAllowed(status)) return { succeeded: 0, failed: unique.length, error: "That status is not allowed." };
 
-  // Requires a staff session, and throws to /login without one.
   const db = await getStaffFirestore();
   const { collection, paths } = BULK_COLLECTIONS[which];
 

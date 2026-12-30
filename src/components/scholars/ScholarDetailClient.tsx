@@ -33,6 +33,9 @@ export default function ScholarDetailClient({ scholar }: Props) {
   // Archiving copies the scholar across and deletes the original, so it is its
   // own permission; `updateScholarProgramStatus` checks it again.
   const canArchive = useCan("scholars.archive");
+  const canEdit = useCan("scholars.edit");
+  // `uploadScholarReportCard` checks this again.
+  const canUpload = useCan("documents.upload");
 
   const [reportUrls, setReportUrls] = useState<Record<1 | 2 | 3, string | undefined>>({
     1: scholar.term1ReportUrl,
@@ -79,7 +82,7 @@ export default function ScholarDetailClient({ scholar }: Props) {
             <ArrowLeft className="w-4 h-4" /> Scholars
           </Link>
         </Button>
-        <ScholarManageMenu scholar={scholar} canArchive={canArchive} />
+        <ScholarManageMenu scholar={scholar} canArchive={canArchive} canEdit={canEdit} />
       </div>
 
       <ProfileBand
@@ -184,20 +187,22 @@ export default function ScholarDetailClient({ scholar }: Props) {
                       )}
                     </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isUploading}
-                    onClick={() => triggerUpload(term)}
-                    className="h-7 text-xs gap-1.5"
-                  >
-                    {isUploading ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      <Upload className="w-3 h-3" />
-                    )}
-                    {url ? "Replace" : "Upload"}
-                  </Button>
+                  {canUpload && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isUploading}
+                      onClick={() => triggerUpload(term)}
+                      className="h-7 text-xs gap-1.5"
+                    >
+                      {isUploading ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Upload className="w-3 h-3" />
+                      )}
+                      {url ? "Replace" : "Upload"}
+                    </Button>
+                  )}
                 </div>
               );
             })}

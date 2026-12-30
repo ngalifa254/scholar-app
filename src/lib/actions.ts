@@ -70,6 +70,9 @@ export async function createApplicant(
   _prevState: { error?: string } | null,
   formData: FormData
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("applicants.create");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = parseApplicantFormData(formData);
 
@@ -97,6 +100,9 @@ export async function updateApplicant(
   _prevState: { error?: string } | null,
   formData: FormData
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("applicants.edit");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = parseApplicantFormData(formData);
 
@@ -238,6 +244,9 @@ export async function updateApplicantStatus(
   id: string,
   status: ApplicantStatus
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("applicants.status");
+  if (denied) return denied;
+
   // Checked here as well as in `bulkUpdateApplicantStatus`: this action used to
   // write whatever string it was handed, which could leave an applicant in a
   // status no filter, badge or count understands.
@@ -274,6 +283,9 @@ export async function uploadApplicantDocument(
   docType: ApplicantDocType,
   formData: FormData
 ): Promise<{ url?: string; error?: string }> {
+  const denied = await requirePermission("documents.upload");
+  if (denied) return denied;
+
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) return { error: "No file provided" };
 
@@ -297,6 +309,9 @@ export async function addApplicantOtherDoc(
   applicantId: string,
   formData: FormData
 ): Promise<{ doc?: { name: string; url: string }; error?: string }> {
+  const denied = await requirePermission("documents.upload");
+  if (denied) return denied;
+
   const file = formData.get("file") as File | null;
   const name = String(formData.get("name") ?? "").trim();
   if (!file || file.size === 0) return { error: "No file provided" };
@@ -319,6 +334,9 @@ export async function removeApplicantOtherDoc(
   applicantId: string,
   url: string
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("documents.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const ref = db.collection("applicants").doc(applicantId);
   const snapshot = await ref.get();
@@ -337,6 +355,9 @@ export async function removeApplicantOtherDoc(
 export async function addSelectedApplicantToScholars(
   applicantId: string
 ): Promise<{ scholarId?: string; error?: string }> {
+  const denied = await requirePermission("applicants.promote");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const applicantRef = db.collection("applicants").doc(applicantId);
   const scholarRef = db.collection("scholars").doc(`applicant-${applicantId}`);
@@ -398,6 +419,9 @@ export async function createScholar(
   _prevState: { error?: string } | null,
   formData: FormData
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("scholars.create");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = parseScholarFormData(formData);
   const photoFile = formData.get("profilePhoto") as File | null;
@@ -414,6 +438,9 @@ export async function updateScholar(
   _prevState: { error?: string } | null,
   formData: FormData
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("scholars.edit");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = parseScholarFormData(formData);
   const photoFile = formData.get("profilePhoto") as File | null;
@@ -442,15 +469,20 @@ export async function updateScholarProgramStatus(
   id: string,
   status: ScholarStatus
 ): Promise<{ error?: string; beneficiaryId?: string }> {
+  // Every status change is an edit to the scholar record, so `scholars.edit`
+  // is the floor.
+  const denied = await requirePermission("scholars.edit");
+  if (denied) return denied;
+
   if (!isScholarStatus(status)) return { error: "Invalid scholar status." };
 
   // Archiving copies the scholar into past beneficiaries and then deletes the
-  // scholar record, so it is a delete wearing a status change's clothes and is
-  // gated like one. The other statuses are ordinary field updates any member of
-  // staff may make.
+  // scholar record, so it is a delete wearing a status change's clothes and
+  // needs the second permission on top. The other statuses are ordinary field
+  // updates any member of staff may make.
   if (status === "archived") {
-    const denied = await requirePermission("scholars.archive");
-    if (denied) return denied;
+    const deniedArchive = await requirePermission("scholars.archive");
+    if (deniedArchive) return deniedArchive;
   }
 
   const db = await getStaffFirestore();
@@ -514,6 +546,9 @@ export async function uploadScholarReportCard(
   term: 1 | 2 | 3,
   formData: FormData
 ): Promise<{ url?: string; error?: string }> {
+  const denied = await requirePermission("documents.upload");
+  if (denied) return denied;
+
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) return { error: "No file provided" };
 
@@ -541,6 +576,9 @@ export async function uploadScholarApplicationDocument(
   docType: ScholarApplicationDocType,
   formData: FormData
 ): Promise<{ url?: string; error?: string }> {
+  const denied = await requirePermission("documents.upload");
+  if (denied) return denied;
+
   const file = formData.get("file") as File | null;
   if (!file || file.size === 0) return { error: "No file provided." };
   if (!Object.hasOwn(SCHOLAR_APPLICATION_DOC_COLUMNS, docType)) return { error: "Invalid document type." };
@@ -562,6 +600,9 @@ export async function addScholarOtherDocument(
   scholarId: string,
   formData: FormData
 ): Promise<{ doc?: { name: string; url: string }; error?: string }> {
+  const denied = await requirePermission("documents.upload");
+  if (denied) return denied;
+
   const file = formData.get("file") as File | null;
   const name = String(formData.get("name") ?? "").trim();
   if (!file || file.size === 0) return { error: "No file provided." };
@@ -585,6 +626,9 @@ export async function removeScholarOtherDocument(
   scholarId: string,
   url: string
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("documents.delete");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const scholarRef = db.collection("scholars").doc(scholarId);
   const snapshot = await scholarRef.get();
@@ -602,6 +646,9 @@ export async function addScholarActivityNote(
   subject: string,
   note: string
 ): Promise<{ entry?: { subject: string; note: string; createdAt: string }; error?: string }> {
+  const denied = await requirePermission("scholars.edit");
+  if (denied) return denied;
+
   const trimmedSubject = subject.trim();
   const trimmedNote = note.trim();
   if (!trimmedSubject) return { error: "Enter a subject first." };
@@ -642,6 +689,9 @@ export async function createPastBeneficiary(
   _prevState: { error?: string } | null,
   formData: FormData
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("beneficiaries.create");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = parseBeneficiaryFormData(formData);
   const photoFile = formData.get("profilePhoto") as File | null;
@@ -658,6 +708,9 @@ export async function updatePastBeneficiary(
   _prevState: { error?: string } | null,
   formData: FormData
 ): Promise<{ error?: string }> {
+  const denied = await requirePermission("beneficiaries.edit");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const payload = parseBeneficiaryFormData(formData);
   const photoFile = formData.get("profilePhoto") as File | null;
@@ -712,6 +765,9 @@ export async function uploadManagedFormFile(
   name: string,
   formData: FormData
 ): Promise<{ file?: { id: string; folder: FormDocumentFolder; name: string; fileName: string; fileUrl: string; storagePath: string; createdAt: string }; error?: string }> {
+  const denied = await requirePermission("resources.edit");
+  if (denied) return denied;
+
   const file = formData.get("file") as File | null;
   const displayName = name.trim();
   if (!FORM_DOCUMENT_FOLDERS.includes(folder)) return { error: "Invalid folder." };
@@ -740,6 +796,9 @@ export async function renameManagedFormFile(
   id: string,
   name: string
 ): Promise<{ name?: string; error?: string }> {
+  const denied = await requirePermission("resources.edit");
+  if (denied) return denied;
+
   const displayName = name.trim();
   if (!displayName) return { error: "A file name is required." };
   const db = await getStaffFirestore();
@@ -886,6 +945,9 @@ function pickSelectedDocs<T extends { id: string }>(docs: readonly T[], ids?: st
 }
 
 export async function exportApplicantsCSV(ids?: string[]): Promise<{ csv?: string; error?: string }> {
+  const denied = await requirePermission("records.export");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const snapshot = await db.collection("applicants").get();
   const data = pickSelectedDocs(snapshot.docs, ids)
@@ -911,6 +973,9 @@ export async function exportApplicantsCSV(ids?: string[]): Promise<{ csv?: strin
 }
 
 export async function exportScholarsCSV(ids?: string[]): Promise<{ csv?: string; error?: string }> {
+  const denied = await requirePermission("records.export");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const snapshot = await db.collection("scholars").get();
   const data = pickSelectedDocs(snapshot.docs, ids)
@@ -933,6 +998,9 @@ export async function exportScholarsCSV(ids?: string[]): Promise<{ csv?: string;
 }
 
 export async function exportBeneficiariesCSV(ids?: string[]): Promise<{ csv?: string; error?: string }> {
+  const denied = await requirePermission("records.export");
+  if (denied) return denied;
+
   const db = await getStaffFirestore();
   const snapshot = await db.collection("past_beneficiaries").get();
   const data = pickSelectedDocs(snapshot.docs, ids)

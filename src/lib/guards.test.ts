@@ -37,17 +37,51 @@ function body(source: string, name: string): string {
   return end === -1 ? rest : rest.slice(0, end + 1);
 }
 
-/** The permission each destructive action must check, and nothing less. */
+/**
+ * The permission each action must check, and nothing less. Named one by one
+ * rather than derived, so that renaming a permission in the catalogue or
+ * loosening a guard has to be done here too, in front of a reviewer.
+ * `ui-gating.test.ts` holds the complementary rule -- that no exported action
+ * is missing from a list like this one -- by walking the exports instead.
+ */
 const GUARDED_ACTIONS: Array<[name: string, permission: string]> = [
+  // Applicants
+  ["createApplicant", "applicants.create"],
+  ["updateApplicant", "applicants.edit"],
+  ["updateApplicantStatus", "applicants.status"],
   ["deleteApplicant", "applicants.delete"],
   ["clearApplicants", "applicants.purge"],
+  ["addSelectedApplicantToScholars", "applicants.promote"],
+  // Scholars. `scholars.edit` is the floor for every status change; archiving
+  // needs `scholars.archive` as well, which the test below pins to its branch.
+  ["createScholar", "scholars.create"],
+  ["updateScholar", "scholars.edit"],
+  ["updateScholarProgramStatus", "scholars.edit"],
+  ["addScholarActivityNote", "scholars.edit"],
   ["deleteScholar", "scholars.delete"],
-  ["updateScholarProgramStatus", "scholars.archive"],
+  // Past beneficiaries
+  ["createPastBeneficiary", "beneficiaries.create"],
+  ["updatePastBeneficiary", "beneficiaries.edit"],
   ["deletePastBeneficiary", "beneficiaries.delete"],
+  // Documents
+  ["uploadApplicantDocument", "documents.upload"],
+  ["addApplicantOtherDoc", "documents.upload"],
+  ["removeApplicantOtherDoc", "documents.delete"],
+  ["uploadScholarReportCard", "documents.upload"],
+  ["uploadScholarApplicationDocument", "documents.upload"],
+  ["addScholarOtherDocument", "documents.upload"],
+  ["removeScholarOtherDocument", "documents.delete"],
+  // Resources
+  ["uploadManagedFormFile", "resources.edit"],
+  ["renameManagedFormFile", "resources.edit"],
   ["deleteFormTemplate", "resources.delete"],
   ["deleteManagedFormFile", "resources.delete"],
+  // Settings, scoring and exports
   ["saveSettings", "settings.edit"],
   ["recomputeAllScores", "scoring.recompute"],
+  ["exportApplicantsCSV", "records.export"],
+  ["exportScholarsCSV", "records.export"],
+  ["exportBeneficiariesCSV", "records.export"],
 ];
 
 for (const [name, permission] of GUARDED_ACTIONS) {
@@ -75,19 +109,28 @@ for (const [name, permission] of GUARDED_ACTIONS) {
   });
 }
 
-test("archiving a scholar is guarded, the other status changes are not", () => {
+test("archiving a scholar needs the second permission, the other statuses do not", () => {
   const source = body(actions, "updateScholarProgramStatus");
-  // The guard has to be inside the `archived` branch: staff may still mark a
-  // scholar completed, deferred or withdrawn.
+  // `scholars.edit` applies to every caller, and must come first.
+  const base = source.indexOf(`requirePermission("scholars.edit")`);
+  assert.notEqual(base, -1, "the status change no longer requires scholars.edit");
+  // The archive guard has to be inside the `archived` branch: someone who may
+  // edit a scholar can still mark one completed, deferred or withdrawn.
   const branch = source.indexOf(`status === "archived"`);
   const guard = source.indexOf(`requirePermission("scholars.archive")`);
-  assert.ok(branch !== -1 && guard !== -1 && branch < guard);
+  assert.ok(branch !== -1 && guard !== -1 && base < branch && branch < guard);
   assert.ok(source.indexOf("ref.delete()") > guard, "the record is deleted before the check");
 });
 
 test("updateApplicantStatus validates the status it is handed", () => {
   const source = body(actions, "updateApplicantStatus");
   assert.ok(source.includes("isApplicantStatus(status)"), "no status validation");
+  // The permission comes before the validation: a caller who may not set a
+  // status learns nothing about which strings are acceptable.
+  assert.ok(
+    source.indexOf(`requirePermission("applicants.status")`) < source.indexOf("isApplicantStatus(status)"),
+    "the status is validated before the caller is checked"
+  );
   assert.ok(
     source.indexOf("isApplicantStatus(status)") < source.indexOf("getStaffFirestore("),
     "the status is written before it is validated"
@@ -119,12 +162,21 @@ test("bulk delete stays superadmin-only", () => {
   }
 });
 
-test("a bulk status change needs only a staff session", () => {
+test("a bulk status change needs records.bulk_edit, not the delete permission", () => {
   // The counterpart to the test above: narrowing this to superadmins would take
-  // triage away from the people who do it.
+  // triage away from the people who do it, so the two bulk permissions are
+  // deliberately different and staff-legacy holds only one of them.
   const source = body(bulkActions, "bulkSetStatus");
-  assert.ok(!source.includes("records.bulk_delete"), "a status change now demands the delete permission");
-  assert.ok(source.includes("getStaffFirestore()"), "a bulk status change no longer requires a session");
+  const guard = source.indexOf(`permissions.has("records.bulk_edit")`);
+  assert.notEqual(guard, -1, "a bulk status change checks nothing");
+  assert.ok(
+    !source.includes("records.bulk_delete"),
+    "a status change now demands the delete permission"
+  );
+  for (const reach of ["getStaffFirestore(", "commitInBatches("]) {
+    const first = source.indexOf(reach);
+    if (first !== -1) assert.ok(guard < first, `bulkSetStatus reaches ${reach} before checking`);
+  }
 });
 
 test("this app has no server action that writes to the team list", () => {
@@ -166,12 +218,14 @@ test("/team redirects anyone who may not manage the team", () => {
 
 test("the three new-record pages check the session on the server", () => {
   // They fetch nothing, so without this the proxy's cookie check would be the
-  // whole of it. `requirePageAccess` is `requireStaffSession` plus the
-  // section's view permission, so it is still the session check it was.
+  // whole of it. `requirePageAccess` is `requireStaffSession` plus one
+  // permission, so it is still the session check it was -- and the permission
+  // is the one the form's own action checks, so nobody reaches a form whose
+  // submit would be refused.
   for (const [path, permission] of [
-    ["src/app/applicants/new/page.tsx", "applicants.view"],
-    ["src/app/scholars/new/page.tsx", "scholars.view"],
-    ["src/app/past-beneficiaries/new/page.tsx", "beneficiaries.view"],
+    ["src/app/applicants/new/page.tsx", "applicants.create"],
+    ["src/app/scholars/new/page.tsx", "scholars.create"],
+    ["src/app/past-beneficiaries/new/page.tsx", "beneficiaries.create"],
   ]) {
     const page = read(path);
     assert.ok(!page.startsWith(`"use client"`), `${path} is a client component, so it cannot check`);

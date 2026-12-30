@@ -68,8 +68,11 @@ interface Props {
 }
 
 export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
-  // Both server actions re-check these; the buttons only follow.
+  // Every server action behind these re-checks; the buttons only follow.
+  const canCreate = useCan("beneficiaries.create");
+  const canEdit = useCan("beneficiaries.edit");
   const canDelete = useCan("beneficiaries.delete");
+  const canExport = useCan("records.export");
   const canBulkDelete = useCan("records.bulk_delete");
   const [beneficiaries, setBeneficiaries] = useState<PastBeneficiary[]>(initialBeneficiaries);
   const [search, setSearch] = useState("");
@@ -210,25 +213,29 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={exportingView || filtered.length === 0}
-            onClick={handleExportView}
-            className="gap-1.5"
-          >
-            {exportingView ? (
-              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download aria-hidden="true" className="h-4 w-4" />
-            )}
-            Export
-          </Button>
-          <Button asChild>
-            <Link href="/past-beneficiaries/new" className="flex items-center gap-1.5">
-              <UserPlus className="w-4 h-4" /> Add beneficiary
-            </Link>
-          </Button>
+          {canExport && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportingView || filtered.length === 0}
+              onClick={handleExportView}
+              className="gap-1.5"
+            >
+              {exportingView ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download aria-hidden="true" className="h-4 w-4" />
+              )}
+              Export
+            </Button>
+          )}
+          {canCreate && (
+            <Button asChild>
+              <Link href="/past-beneficiaries/new" className="flex items-center gap-1.5">
+                <UserPlus className="w-4 h-4" /> Add beneficiary
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -318,10 +325,14 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
-                  No records found.{" "}
-                  <Link href="/past-beneficiaries/new" className="text-primary underline">
-                    Add the first one.
-                  </Link>
+                  No records found.{canCreate && (
+                    <>
+                      {" "}
+                      <Link href="/past-beneficiaries/new" className="text-primary underline">
+                        Add the first one.
+                      </Link>
+                    </>
+                  )}
                 </TableCell>
               </TableRow>
             ) : (
@@ -398,14 +409,16 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
                               <Eye className="w-4 h-4" /> View
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link
-                              href={`/past-beneficiaries/${b.id}/edit`}
-                              className="flex items-center gap-2"
-                            >
-                              <Pencil className="w-4 h-4" /> Edit
-                            </Link>
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem asChild>
+                              <Link
+                                href={`/past-beneficiaries/${b.id}/edit`}
+                                className="flex items-center gap-2"
+                              >
+                                <Pencil className="w-4 h-4" /> Edit
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           {canDelete && (
                             <>
                               <DropdownMenuSeparator />
@@ -434,16 +447,18 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
         busy={bulkBusy}
         onClear={selection.clear}
       >
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={bulkBusy}
-          onClick={handleBulkExport}
-          className="gap-1.5"
-        >
-          <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
-        </Button>
+        {canExport && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bulkBusy}
+            onClick={handleBulkExport}
+            className="gap-1.5"
+          >
+            <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
+          </Button>
+        )}
         {canBulkDelete && (
           <Button
             type="button"

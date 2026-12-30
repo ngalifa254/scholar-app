@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Edit Beneficiary — Student Center"
 
 export default async function EditBeneficiaryPage({ params }: Props) {
   const { id } = await params;
-  await requirePageAccess("beneficiaries.view");
+  await requirePageAccess("beneficiaries.edit");
   const b = await getPastBeneficiaryById(id);
   if (!b) notFound();
   return <BeneficiaryFormClient beneficiary={b} />;

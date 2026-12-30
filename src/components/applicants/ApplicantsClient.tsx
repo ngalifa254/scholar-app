@@ -80,8 +80,12 @@ const BULK_STATUSES: Array<{ value: ApplicantStatus; label: string }> = [
 interface Props {
   initialApplicants: Applicant[];
   initialStatus?: ApplicantStatus | "all";
-  /** Programme dates and scoring weights, edited in the side panel. */
-  settings: AppSettings;
+  /**
+   * Programme dates and scoring weights, edited in the side panel. `null` for
+   * a role without `settings.view`, which gets no sheet rather than an empty
+   * one -- the page does not send the values at all.
+   */
+  settings: AppSettings | null;
 }
 
 export default function ApplicantsClient({
@@ -96,8 +100,12 @@ export default function ApplicantsClient({
    * server action is a public endpoint, so hiding the button is not the
    * control. Hooks, so they are read here and not inside the row loop.
    */
+  const canCreate = useCan("applicants.create");
+  const canEdit = useCan("applicants.edit");
   const canDelete = useCan("applicants.delete");
   const canPurge = useCan("applicants.purge");
+  const canExport = useCan("records.export");
+  const canBulkEdit = useCan("records.bulk_edit");
   const canBulkDelete = useCan("records.bulk_delete");
   const canEditSettings = useCan("settings.edit");
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
@@ -299,32 +307,36 @@ export default function ApplicantsClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ProgrammeScoringSheet settings={settings} canEdit={canEditSettings} />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={exportingView || filtered.length === 0}
-            onClick={handleExportView}
-            className="gap-1.5"
-          >
-            {exportingView ? (
-              <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download aria-hidden="true" className="h-4 w-4" />
-            )}
-            Export
-          </Button>
+          {settings && <ProgrammeScoringSheet settings={settings} canEdit={canEditSettings} />}
+          {canExport && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exportingView || filtered.length === 0}
+              onClick={handleExportView}
+              className="gap-1.5"
+            >
+              {exportingView ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download aria-hidden="true" className="h-4 w-4" />
+              )}
+              Export
+            </Button>
+          )}
           {canPurge && applicants.length > 0 && (
             <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setClearAllOpen(true); }}>
               <Trash2 className="h-4 w-4" /> Clear applicants
             </Button>
           )}
-          <Button asChild>
-            <Link href="/applicants/new" className="flex items-center gap-1.5">
-              <UserPlus className="w-4 h-4" />
-              New applicant
-            </Link>
-          </Button>
+          {canCreate && (
+            <Button asChild>
+              <Link href="/applicants/new" className="flex items-center gap-1.5">
+                <UserPlus className="w-4 h-4" />
+                New applicant
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
       {clearNotice && <p role="status" className="text-sm text-muted-foreground">{clearNotice}</p>}
@@ -540,11 +552,13 @@ export default function ApplicantsClient({
                               <Eye className="w-4 h-4" /> View
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link href={`/applicants/${app.id}/edit`} className="flex items-center gap-2">
-                              <Pencil className="w-4 h-4" /> Edit
-                            </Link>
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem asChild>
+                              <Link href={`/applicants/${app.id}/edit`} className="flex items-center gap-2">
+                                <Pencil className="w-4 h-4" /> Edit
+                              </Link>
+                            </DropdownMenuItem>
+                          )}
                           {/* applicants.delete; `deleteApplicant` re-checks. */}
                           {canDelete && (
                             <>
@@ -574,30 +588,34 @@ export default function ApplicantsClient({
         busy={bulkBusy}
         onClear={selection.clear}
       >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" disabled={bulkBusy} className="gap-1.5">
-              <Tag aria-hidden="true" className="h-3.5 w-3.5" /> Set status
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {BULK_STATUSES.map((item) => (
-              <DropdownMenuItem key={item.value} onClick={() => handleBulkStatus(item.value)}>
-                {item.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={bulkBusy}
-          onClick={handleBulkExport}
-          className="gap-1.5"
-        >
-          <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
-        </Button>
+        {canBulkEdit && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="outline" size="sm" disabled={bulkBusy} className="gap-1.5">
+                <Tag aria-hidden="true" className="h-3.5 w-3.5" /> Set status
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {BULK_STATUSES.map((item) => (
+                <DropdownMenuItem key={item.value} onClick={() => handleBulkStatus(item.value)}>
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {canExport && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bulkBusy}
+            onClick={handleBulkExport}
+            className="gap-1.5"
+          >
+            <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
+          </Button>
+        )}
         {canBulkDelete && (
           <Button
             type="button"

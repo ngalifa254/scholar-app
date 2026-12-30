@@ -175,7 +175,14 @@ requires a staff session.
   six role ids in `BUILT_IN_ROLES` are what a `roles` array may name:
   `superadmin`, `staff-legacy`, and the four that are **assigned to nobody**
   (`race-coordinator`, `finance`, `scholarship-officer`, `viewer`), each a
-  subset of `staff-legacy` so that seeding one cannot widen anything. Staff
+  subset of `staff-legacy` so that seeding one cannot widen anything. Two of
+  them are walked end to end by `src/lib/ui-gating.test.ts`, from the catalogue
+  through every action's guard to every gate in the UI: a **viewer** can
+  complete no action at all and is offered no control anywhere, and a
+  **scholarship officer** can run the programme -- create, edit, set a status,
+  promote, upload -- but holds no delete, no archive, no scoring, no settings,
+  no team, and neither `records.export` nor `records.bulk_edit`. They are the
+  roles nobody has used in anger, which is why they are the ones under test. Staff
   keep reading every record, creating, editing, uploading documents, single and
   bulk status changes, and exporting. A superadmin also holds every **delete**
   (single records included, and archiving a scholar, which deletes the scholar
@@ -199,18 +206,41 @@ requires a staff session.
   matters — **every permission the UI gates on is also checked on the server**,
   in the action behind the button or the page behind the link — so a gate
   cannot become decoration.
-- **Pages check their section's view permission** with `requirePageAccess` in
+- **Pages check a permission** with `requirePageAccess` in
   `src/lib/staff-auth.ts`, which is `requireStaffSession` plus one permission
-  and redirects to the dashboard. The sidebar hides an entry whose page would
-  bounce the person straight back: Applicants needs `applicants.view`, Scholars
+  and redirects to the dashboard. A list or detail page checks the section's
+  view permission, and the sidebar hides an entry whose page would bounce the
+  person straight back: Applicants needs `applicants.view`, Scholars
   `scholars.view`, Past beneficiaries `beneficiaries.view`, Resources
-  `resources.view`. The Dashboard entry has no permission; it is where that
-  redirect lands.
-- Each permission is enforced inside the server action, never only in the
+  `resources.view`. A `/new` page checks `*.create` and an `/edit` page
+  `*.edit` -- the permission the form's own action checks -- so nobody reaches
+  a form whose submit would be refused. The Dashboard entry has no permission;
+  it is where that redirect lands.
+- **The dashboard shows only what the person could open.** It is an aggregate
+  of the three collections, and an aggregate is still the records: a count is
+  how many there are, and the lists name the five waiting longest. So
+  `src/app/page.tsx` fetches the applicant half only with `applicants.view` and
+  the scholar half only with `scholars.view`, and passes `null` rather than an
+  empty array for a half it did not fetch -- a zero on a card reads as "none",
+  which would be a lie. A role with neither gets a sentence saying so. The
+  Programme & scoring sheet on Applicants is scoped the same way: without
+  `settings.view` the page does not send the settings at all, because
+  rendering them hidden still puts the weights in the payload.
+- **Every** permission is enforced inside the server action, never only in the
   component that renders the button: a server action is a public endpoint.
   `requirePermission` in `src/lib/staff-auth.ts` is the one-line guard an action
   opens with, and `src/lib/access.ts` holds only the sentence a refusal returns.
-  The UI hides what a role cannot do, but that is not the control.
+  The UI hides what a role cannot do, but that is not the control. Every
+  exported action in `actions.ts` and `bulk-actions.ts` checks one, and
+  `ui-gating.test.ts` walks the exports to prove it -- adding an action without
+  a guard fails the build. The guard is the action's **first** statement, ahead
+  of input validation, so a refused caller learns nothing about what the action
+  would have accepted.
+- Two actions carry a second, **conditional** guard, applied on one branch only:
+  archiving a scholar needs `scholars.archive` on top of the `scholars.edit`
+  every status change needs, and that is the only one. The tests know it by
+  name and check that it really is nested, so the exception cannot be used to
+  excuse an unconditional guard.
 - **Team membership is managed on the website, not here.** `/team` is a
   signpost to the dashboard's Settings → Team & roles, which holds the same
   `admins` list plus the role catalogue and the audit log. Student Center's own

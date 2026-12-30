@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, Pencil, ExternalLink, FileText, Clock3 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
@@ -17,6 +18,8 @@ const STATUS_CONFIG: Record<BeneficiaryStatus, { label: string; className: strin
 interface Props { beneficiary: PastBeneficiary }
 
 export default function BeneficiaryDetailClient({ beneficiary: b }: Props) {
+  // The edit page checks the same permission on the server.
+  const canEdit = useCan("beneficiaries.edit");
   const cfg = STATUS_CONFIG[b.currentStatus] ?? STATUS_CONFIG.other;
 
   return (
@@ -27,11 +30,13 @@ export default function BeneficiaryDetailClient({ beneficiary: b }: Props) {
             <ArrowLeft className="w-4 h-4" /> Past beneficiaries
           </Link>
         </Button>
-        <Button asChild>
-          <Link href={`/past-beneficiaries/${b.id}/edit`} className="flex items-center gap-1.5">
-            <Pencil className="w-4 h-4" /> Edit
-          </Link>
-        </Button>
+        {canEdit && (
+          <Button asChild>
+            <Link href={`/past-beneficiaries/${b.id}/edit`} className="flex items-center gap-1.5">
+              <Pencil className="w-4 h-4" /> Edit
+            </Link>
+          </Button>
+        )}
       </div>
 
       <ProfileBand
