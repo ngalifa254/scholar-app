@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ExternalLink, FileText, Loader2, Pencil, Save, Trash2, Upload, X } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,11 +14,11 @@ interface Props {
   folder: FormDocumentFolder;
   initialFiles: ManagedFormFile[];
   search?: string;
-  /** Deleting a file is superadmin-only; `deleteManagedFormFile` re-checks. */
-  isSuperadmin?: boolean;
 }
 
-export default function ManagedFiles({ folder, initialFiles, search = "", isSuperadmin = false }: Props) {
+export default function ManagedFiles({ folder, initialFiles, search = "" }: Props) {
+  // `deleteManagedFormFile` checks this again before it removes the object.
+  const canDelete = useCan("resources.delete");
   const [files, setFiles] = useState(initialFiles);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [newName, setNewName] = useState("");
@@ -144,7 +145,7 @@ export default function ManagedFiles({ folder, initialFiles, search = "", isSupe
                           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setRenameValue(file.name); setRenamingId(file.id); }} aria-label={`Rename ${file.name}`}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          {isSuperadmin && (
+                          {canDelete && (
                             <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDeleteId(file.id)} aria-label={`Delete ${file.name}`}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>

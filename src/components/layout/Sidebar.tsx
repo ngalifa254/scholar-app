@@ -14,16 +14,36 @@ import {
   LayoutGrid,
   Users,
 } from "lucide-react";
+import { usePermissions } from "@/components/auth/permissions";
+import type { Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-const NAV_GROUPS = [
+/**
+ * `permission` is the one the page behind the entry checks with
+ * `requirePageAccess`, so an entry is shown exactly when following it
+ * would not bounce straight back here. The dashboard has none: it is where
+ * that redirect lands, and every role that gets a session can read it.
+ */
+type NavItem = {
+  label: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  permission?: Permission;
+};
+
+const NAV_GROUPS: NavItem[][] = [
   [
     { label: "Dashboard", href: "/", icon: LayoutDashboard },
-    { label: "Applicants", href: "/applicants", icon: Users },
-    { label: "Scholars", href: "/scholars", icon: GraduationCap },
-    { label: "Past beneficiaries", href: "/past-beneficiaries", icon: Award },
+    { label: "Applicants", href: "/applicants", icon: Users, permission: "applicants.view" },
+    { label: "Scholars", href: "/scholars", icon: GraduationCap, permission: "scholars.view" },
+    {
+      label: "Past beneficiaries",
+      href: "/past-beneficiaries",
+      icon: Award,
+      permission: "beneficiaries.view",
+    },
   ],
-  [{ label: "Resources", href: "/resources", icon: FileText }],
+  [{ label: "Resources", href: "/resources", icon: FileText, permission: "resources.view" }],
 ];
 
 // These leave the app, so they are plain <a href> with paths at the website's
@@ -39,6 +59,13 @@ const ITEM_CLASS =
 
 export function Sidebar() {
   const pathname = usePathname();
+  const permissions = usePermissions();
+
+  // Empty groups are dropped as well, so a role that reaches none of a group's
+  // pages does not leave a divider behind with nothing under it.
+  const groups = NAV_GROUPS.map((items) =>
+    items.filter((item) => !item.permission || permissions.has(item.permission))
+  ).filter((items) => items.length > 0);
 
   function isActive(href: string) {
     if (href === "/") return pathname === "/";
@@ -73,7 +100,7 @@ export function Sidebar() {
         </Link>
 
         <nav aria-label="Main" className="flex flex-1 flex-col gap-6 overflow-y-auto p-0.5">
-          {NAV_GROUPS.map((items) => (
+          {groups.map((items) => (
             <ul key={items[0].href} className="space-y-1">
               {items.map((item) => {
                 const active = isActive(item.href);

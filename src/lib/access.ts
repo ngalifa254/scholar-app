@@ -35,6 +35,12 @@ export type { Permission };
  * through their own wording below -- it simply has no action that refuses it
  * yet. `deniedMessage` falls back to a general sentence, so adding a guard
  * cannot produce an empty error.
+ *
+ * `team.manage` and `team.manage_superadmins` were here until /team became a
+ * signpost to the website dashboard's Team & roles screen. This app has no
+ * action that writes to `admins` any more, so it has nothing to say when one
+ * is refused; the page redirects instead, and the dashboard does the refusing
+ * with wording of its own.
  */
 const MESSAGES: Partial<Record<Permission, string>> = {
   "applicants.delete": "Only a superadmin can delete an applicant.",
@@ -46,8 +52,6 @@ const MESSAGES: Partial<Record<Permission, string>> = {
   "records.bulk_delete": "Only a superadmin can delete records in bulk.",
   "settings.edit": "Only a superadmin can change programme and scoring settings.",
   "scoring.recompute": "Only a superadmin can recompute every applicant's score.",
-  "team.manage": "You do not have permission to manage the team.",
-  "team.manage_superadmins": "Only a superadmin can add another superadmin.",
 };
 
 /** The permissions with wording of their own, for the tests to walk. */

@@ -167,3 +167,19 @@ export async function requirePermission(
   if (!session.permissions.has(permission)) return { error: deniedMessage(permission) };
   return null;
 }
+
+/**
+ * The guard a *page* opens with: a staff session that also holds `permission`,
+ * or a redirect to the dashboard.
+ *
+ * The sidebar hides an entry a role cannot open, but that is not the control
+ * any more than hiding a Delete button is -- the URL is still typeable, and
+ * three of these pages render on the client and fetch nothing, so without this
+ * they would have no check of their own at all. The dashboard is the landing
+ * spot because every role that gets a session can read it.
+ */
+export async function requirePageAccess(permission: Permission): Promise<StaffSession> {
+  const session = await requireStaffSession();
+  if (!session.permissions.has(permission)) redirect("/");
+  return session;
+}

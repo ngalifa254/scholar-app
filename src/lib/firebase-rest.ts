@@ -367,20 +367,6 @@ export async function findAuthUserByEmail(email: string) {
   return user ? { uid: user.localId, emailVerified: user.emailVerified === true } : null;
 }
 
-/** Looks up sign-in emails by uid, for records that do not store one. */
-export async function getAuthEmails(uids: string[]) {
-  const emails = new Map<string, string>();
-  for (let start = 0; start < uids.length; start += 100) {
-    const response = await googleRequest(authAccountsUrl(":lookup"), {
-      method: "POST",
-      body: JSON.stringify({ localId: uids.slice(start, start + 100) }),
-    });
-    const result = await response.json() as { users?: Array<{ localId: string; email?: string }> };
-    for (const user of result.users ?? []) if (user.email) emails.set(user.localId, user.email);
-  }
-  return emails;
-}
-
 /**
  * The account facts a revocation check needs: whether the account is disabled,
  * and the instant before which its tokens are no longer valid.

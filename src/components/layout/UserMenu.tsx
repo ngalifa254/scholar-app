@@ -6,6 +6,7 @@ import { useState } from "react";
 import { LogOut, Users } from "lucide-react";
 import { signOut } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase-client";
+import { useCan } from "@/components/auth/permissions";
 import { withBasePath } from "@/lib/base-path";
 import {
   DropdownMenu,
@@ -19,7 +20,6 @@ export interface SignedInUser {
   email: string;
   displayName: string;
   role: "staff" | "superadmin";
-  canManageTeam: boolean;
 }
 
 const ROLE_LABEL: Record<SignedInUser["role"], string> = {
@@ -42,6 +42,9 @@ function initialsFor(user: SignedInUser) {
 export function UserMenu({ user }: { user: SignedInUser }) {
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
+  // Was a prop computed in the root layout. Asked here instead, so the entry
+  // and the page behind it name the same permission; /team checks it again.
+  const canManageTeam = useCan("team.manage");
   const name = user.displayName.trim() || user.email;
 
   /**
@@ -92,10 +95,10 @@ export function UserMenu({ user }: { user: SignedInUser }) {
           <p className="mt-1.5 text-xs text-muted-foreground">{ROLE_LABEL[user.role]}</p>
         </div>
         <DropdownMenuSeparator />
-        {user.canManageTeam && (
+        {canManageTeam && (
           <DropdownMenuItem asChild>
             <Link href="/team" className="flex items-center gap-2">
-              <Users aria-hidden="true" className="h-4 w-4" /> Team
+              <Users aria-hidden="true" className="h-4 w-4" /> Team &amp; roles
             </Link>
           </DropdownMenuItem>
         )}

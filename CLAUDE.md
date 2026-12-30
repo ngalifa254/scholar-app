@@ -73,9 +73,9 @@ requires a staff session.
   different lifetimes: rotating the credential should not sign every member of
   staff out. There is no default — sign-in fails outright if it is unset,
   because a guessable key here would let anyone mint a staff session.
-- **Mutations** are server actions in `src/lib/actions.ts`,
-  `src/lib/bulk-actions.ts` (multi-row status changes and deletes) and
-  `src/lib/team-actions.ts`.
+- **Mutations** are server actions in `src/lib/actions.ts` and
+  `src/lib/bulk-actions.ts` (multi-row status changes and deletes). Nothing
+  here writes to `admins`: team membership is the website dashboard's.
 - **Files** live in Cloud Storage under `applicant-photos/{photos,docs,reports}/`
   and are served only through the authenticated `GET /api/files` route, which
   restricts the path prefix and the returned content types. It streams the
@@ -153,7 +153,9 @@ requires a staff session.
 - The shared Firestore **`admins`** collection is the main team list. It is
   shared with the Wahome Foundation website's dashboard, so
   `src/lib/team-rules.ts` must stay in step with the website's
-  `adminUserAccess.ts` and `adminTeam.ts`.
+  `adminUserAccess.ts` and `adminTeam.ts`. This app only **reads** it; only
+  `isStaffRole` is still called, and `toTeamMember` and `removalBlocker` stay
+  because the file is a mirror of the website's rules.
 - **The permission catalogue is `src/lib/permissions.ts`**, and the website
   repository owns it: its `functions/src/permissions.ts` is the canonical copy,
   and this one is a verbatim copy of it bar the header comment. The direction
@@ -165,7 +167,10 @@ requires a staff session.
   are checked out side by side, and skips when they are not. **There are no
   declared differences, and adding one is a last resort** -- it is a promise to
   reconcile later, and only worth making when a change has to ship in one
-  repository before the other.
+  repository before the other. A permission's `app` may be `website`,
+  `student-center` or `both`; the three `team.*` names are `both`, because the
+  website's Team & roles screen and this app's `/team` check the same names.
+  The website's own `admins.*` team names were retired in favour of them.
 - Roles are still **`staff`** and **`superadmin`** in the `role` field, and the
   six role ids in `BUILT_IN_ROLES` are what a `roles` array may name:
   `superadmin`, `staff-legacy`, and the four that are **assigned to nobody**
@@ -185,21 +190,47 @@ requires a staff session.
   A built-in role's permissions are never read from Firestore, so editing a
   seeded `roles` document cannot widen one. The session cookie says who someone
   is and never what they may do.
+- **The UI is drawn from the resolved permission set, not from the role.** The
+  root layout serialises `session.permissions` once into `PermissionProvider`
+  (`src/components/auth/permissions.tsx`), and a component asks
+  `useCan("applicants.delete")` for each button. No `isSuperadmin` props are
+  left. It is a convenience and never a control: the set is in the browser,
+  where anyone can edit it. `src/lib/ui-gating.test.ts` holds the line that
+  matters — **every permission the UI gates on is also checked on the server**,
+  in the action behind the button or the page behind the link — so a gate
+  cannot become decoration.
+- **Pages check their section's view permission** with `requirePageAccess` in
+  `src/lib/staff-auth.ts`, which is `requireStaffSession` plus one permission
+  and redirects to the dashboard. The sidebar hides an entry whose page would
+  bounce the person straight back: Applicants needs `applicants.view`, Scholars
+  `scholars.view`, Past beneficiaries `beneficiaries.view`, Resources
+  `resources.view`. The Dashboard entry has no permission; it is where that
+  redirect lands.
 - Each permission is enforced inside the server action, never only in the
   component that renders the button: a server action is a public endpoint.
   `requirePermission` in `src/lib/staff-auth.ts` is the one-line guard an action
   opens with, and `src/lib/access.ts` holds only the sentence a refusal returns.
   The UI hides what a role cannot do, but that is not the control.
-- Within team management: only a superadmin can remove another superadmin; the
-  last superadmin cannot be removed; nobody can remove their own account.
+- **Team membership is managed on the website, not here.** `/team` is a
+  signpost to the dashboard's Settings → Team & roles, which holds the same
+  `admins` list plus the role catalogue and the audit log. Student Center's own
+  copy of that screen is gone, along with `src/lib/team-actions.ts`,
+  `src/lib/team.ts` and `src/components/team/`: two screens were writing to one
+  collection and only one of them logged it, and `removeTeamMember` deleted a
+  Firebase Auth account, which ended that person's access to the dashboard too.
+  No server action in this app can add or remove an admin. The rules it used to
+  enforce — only a superadmin removes a superadmin, the last superadmin cannot
+  be removed, nobody removes their own account — are the dashboard's now.
 - **Every delete is superadmin-only**, in bulk and one at a time. The lists
   hide the button for everyone else, and the server actions check again before
   deleting. Bulk status changes need only a staff session.
   A bulk delete also removes each record's photos, their thumbnails and its
   documents, but keeps any file a surviving record still points at — an
   applicant and the scholar made from them share photo and document URLs.
-- `/team` checks `canManageTeam` on the server and redirects anyone else to
-  the dashboard. The user menu hides the entry, but that is not the control.
+- `/team` still checks `team.manage` on the server and redirects anyone else
+  to the dashboard, even though it only holds a link: sending someone to a
+  screen that would refuse them is worse than not offering it. The avatar menu
+  hides the entry on the same permission, but that is not the control.
   `canManageTeam` is derived from the role (`team.manage`), not stored: it was
   once hardcoded `true`, which made that redirect unreachable and let any admin
   add and remove team members.
@@ -226,8 +257,9 @@ requires a staff session.
 The sidebar has five entries — Dashboard, Applicants, Scholars, Past
 beneficiaries, Resources. Everything else hangs off the avatar menu at the top
 right of every page, which shows the signed-in person's name, email and role,
-then **Team** when `session.canManageTeam` is true, then **Sign out**. The
-sidebar carries no Settings entry and no Sign out.
+then **Team & roles** when `team.manage` is held, then **Sign out**. The
+sidebar carries no Settings entry and no Sign out, and it hides any entry
+whose page the signed-in person could not open.
 
 - **Dashboard** (`/`) — counts, recent activity, programme summary.
 - **Applicants** (`/applicants`) — list, detail, create, edit; scoring,
@@ -240,8 +272,9 @@ sidebar carries no Settings entry and no Sign out.
   files. Renamed from Forms; `/forms` redirects to it. Only the user-facing
   name and the code changed: the Firestore collections are still
   `form_templates` and `form_documents`, and the Storage paths are unchanged.
-- **Team** (`/team`) — add and remove `admins` members, change roles. Reached
-  from the avatar menu, not the sidebar.
+- **Team & roles** (`/team`) — a note pointing at the website dashboard's
+  Settings → Team & roles, where `admins` members, roles and the audit log all
+  live. Reached from the avatar menu, not the sidebar.
 - **There is no Settings page.** `/settings` redirects to `/applicants`. Its
   four tabs moved: Programme and Scoring into the Programme & scoring sheet on
   Applicants, Team to `/team`, and Export to an **Export** button in the header
@@ -300,7 +333,7 @@ These are not implemented — do not describe them as existing features:
 pnpm dev                 # development server
 pnpm build               # production build (what App Hosting runs)
 pnpm lint                # eslint
-pnpm test                # node:test unit tests (access rules, status guards)
+pnpm test                # node:test unit tests (permissions, guards, UI gating)
 npx tsc --noEmit         # type check
 pnpm desktop             # run the Electron shell
 pnpm desktop:win         # build the Windows installer

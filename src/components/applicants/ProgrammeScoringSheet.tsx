@@ -11,6 +11,7 @@ import {
   Save,
   SlidersHorizontal,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -33,18 +34,24 @@ const WEIGHT_FIELDS = [
  * Programme dates and scoring weights, in a drawer on the Applicants page.
  * These used to be the first two tabs of the Settings page.
  *
- * Saving and recomputing are superadmin-only (`saveSettings` and
- * `recomputeAllScores` both re-check): the weights decide who is selected.
- * Staff still see the values, read-only, because knowing how applicants are
- * scored is part of reading the scores.
+ * Saving and recomputing are separate permissions -- `settings.edit` and
+ * `scoring.recompute` -- and `saveSettings` and `recomputeAllScores` check
+ * them again: the weights decide who is selected. Only a superadmin holds
+ * either today. Staff still see the values, read-only, because knowing how
+ * applicants are scored is part of reading the scores.
+ *
+ * `canEdit` stays a prop because the Applicants page already asks the
+ * question for its own header; the recompute button asks for itself.
  */
 export default function ProgrammeScoringSheet({
   settings,
   canEdit = false,
 }: {
-  settings: AppSettings;
+  /** `settings.edit`: the one permission `saveSettings` checks. */
   canEdit?: boolean;
+  settings: AppSettings;
 }) {
+  const canRecompute = useCan("scoring.recompute");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<AppSettings>(settings);
   // What is in settings/1, as far as this sheet knows: the server-rendered
@@ -107,6 +114,13 @@ export default function ProgrammeScoringSheet({
       result.error ? `Error: ${result.error}` : `Updated scores for ${result.updated} applicants.`
     );
   }
+
+  // Named one by one rather than as a single sentence, because they are two
+  // permissions: a role could hold one without the other.
+  const restrictions = [
+    canEdit ? "" : "change the weights",
+    canRecompute ? "" : "recompute every applicant's score",
+  ].filter(Boolean);
 
   const saveButton = !canEdit ? null : (
     <div className="flex items-center gap-3 pt-2">
@@ -253,7 +267,7 @@ export default function ProgrammeScoringSheet({
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 {saveButton}
-                {canEdit && (
+                {canRecompute && (
                   <Button
                     variant="outline"
                     disabled={!savedWeightsValid || recomputing}
@@ -265,9 +279,9 @@ export default function ProgrammeScoringSheet({
                   </Button>
                 )}
               </div>
-              {!canEdit && (
+              {restrictions.length > 0 && (
                 <p className="text-sm text-muted-foreground">
-                  Only a superadmin can change the weights or recompute scores.
+                  Only a superadmin can {restrictions.join(" or ")}.
                 </p>
               )}
               {recomputeMsg && <p className="text-sm text-muted-foreground">{recomputeMsg}</p>}

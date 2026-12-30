@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getScholarById } from "@/lib/db";
-import { requireStaffSession } from "@/lib/staff-auth";
+import { requirePageAccess } from "@/lib/staff-auth";
 import ScholarDetailClient from "@/components/scholars/ScholarDetailClient";
 import type { Metadata } from "next";
 
@@ -16,7 +16,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ScholarDetailPage({ params }: Props) {
   const { id } = await params;
   // getStaffSession is cached per request, so this costs no extra read.
-  const [scholar, session] = await Promise.all([getScholarById(id), requireStaffSession()]);
+  const [scholar] = await Promise.all([
+    getScholarById(id),
+    requirePageAccess("scholars.view"),
+  ]);
   if (!scholar) notFound();
-  return <ScholarDetailClient scholar={scholar} isSuperadmin={session.role === "superadmin"} />;
+  return <ScholarDetailClient scholar={scholar} />;
 }

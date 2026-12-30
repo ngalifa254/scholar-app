@@ -65,7 +65,7 @@ test("every permission is spelled like a permission and says what it covers", ()
     assert.match(entry.name, /^[a-z]+(\.[a-z_]+)+$/, `${entry.name} is oddly spelled`);
     assert.ok(entry.summary.length > 0, `${entry.name} has no summary`);
     assert.ok(
-      entry.app === "website" || entry.app === "student-center",
+      entry.app === "website" || entry.app === "student-center" || entry.app === "both",
       `${entry.name} belongs to no app`
     );
     assert.ok(isPermission(entry.name));
@@ -250,9 +250,9 @@ test("the scholarship officer destroys nothing", () => {
   for (const permission of WAS_SUPERADMIN_ONLY) {
     assert.equal(granted.has(permission), false, `the officer holds ${permission}`);
   }
-  // Nor anything on the website dashboard.
+  // Nor anything on the website dashboard, nor anything the two apps share.
   for (const entry of PERMISSION_CATALOGUE) {
-    if (entry.app !== "website") continue;
+    if (entry.app === "student-center") continue;
     if (entry.name === "admins.self.view") continue;
     assert.equal(granted.has(entry.name), false, `the officer holds ${entry.name}`);
   }

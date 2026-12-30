@@ -1,5 +1,5 @@
 import { getScholars } from "@/lib/db";
-import { requireStaffSession } from "@/lib/staff-auth";
+import { requirePageAccess } from "@/lib/staff-auth";
 import ScholarsClient from "@/components/scholars/ScholarsClient";
 import type { Metadata } from "next";
 
@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 };
 
 export default async function ScholarsPage() {
-  const [scholars, session] = await Promise.all([getScholars(), requireStaffSession()]);
-  return <ScholarsClient initialScholars={scholars} isSuperadmin={session.role === "superadmin"} />;
+  const [scholars] = await Promise.all([getScholars(), requirePageAccess("scholars.view")]);
+  return <ScholarsClient initialScholars={scholars} />;
 }

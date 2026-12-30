@@ -1,5 +1,5 @@
 import { getPastBeneficiaries } from "@/lib/db";
-import { requireStaffSession } from "@/lib/staff-auth";
+import { requirePageAccess } from "@/lib/staff-auth";
 import BeneficiariesClient from "@/components/past-beneficiaries/BeneficiariesClient";
 import type { Metadata } from "next";
 
@@ -9,14 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PastBeneficiariesPage() {
-  const [beneficiaries, session] = await Promise.all([
+  const [beneficiaries] = await Promise.all([
     getPastBeneficiaries(),
-    requireStaffSession(),
+    requirePageAccess("beneficiaries.view"),
   ]);
-  return (
-    <BeneficiariesClient
-      initialBeneficiaries={beneficiaries}
-      isSuperadmin={session.role === "superadmin"}
-    />
-  );
+  return <BeneficiariesClient initialBeneficiaries={beneficiaries} />;
 }

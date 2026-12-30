@@ -15,6 +15,7 @@ import {
   Download,
   Tag,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import {
@@ -79,12 +80,6 @@ const BULK_STATUSES: Array<{ value: ApplicantStatus; label: string }> = [
 interface Props {
   initialApplicants: Applicant[];
   initialStatus?: ApplicantStatus | "all";
-  /**
-   * Superadmin. Gates the two actions that can destroy many records at once:
-   * bulk delete, and Clear all applicants. Both server actions re-check,
-   * because a server action is a public endpoint.
-   */
-  isSuperadmin?: boolean;
   /** Programme dates and scoring weights, edited in the side panel. */
   settings: AppSettings;
 }
@@ -92,9 +87,19 @@ interface Props {
 export default function ApplicantsClient({
   initialApplicants,
   initialStatus = "all",
-  isSuperadmin = false,
   settings,
 }: Props) {
+  /*
+   * One question per button, asked of the signed-in person's resolved
+   * permissions rather than of one "is this a superadmin" prop. Every one of
+   * these is checked again inside the server action behind the button: a
+   * server action is a public endpoint, so hiding the button is not the
+   * control. Hooks, so they are read here and not inside the row loop.
+   */
+  const canDelete = useCan("applicants.delete");
+  const canPurge = useCan("applicants.purge");
+  const canBulkDelete = useCan("records.bulk_delete");
+  const canEditSettings = useCan("settings.edit");
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ApplicantStatus | "all">(initialStatus);
@@ -294,7 +299,7 @@ export default function ApplicantsClient({
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ProgrammeScoringSheet settings={settings} canEdit={isSuperadmin} />
+          <ProgrammeScoringSheet settings={settings} canEdit={canEditSettings} />
           <Button
             type="button"
             variant="outline"
@@ -309,7 +314,7 @@ export default function ApplicantsClient({
             )}
             Export
           </Button>
-          {isSuperadmin && applicants.length > 0 && (
+          {canPurge && applicants.length > 0 && (
             <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setClearAllOpen(true); }}>
               <Trash2 className="h-4 w-4" /> Clear applicants
             </Button>
@@ -540,9 +545,8 @@ export default function ApplicantsClient({
                               <Pencil className="w-4 h-4" /> Edit
                             </Link>
                           </DropdownMenuItem>
-                          {/* Deleting a record is superadmin-only; the action
-                              re-checks. */}
-                          {isSuperadmin && (
+                          {/* applicants.delete; `deleteApplicant` re-checks. */}
+                          {canDelete && (
                             <>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
@@ -594,7 +598,7 @@ export default function ApplicantsClient({
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
         </Button>
-        {isSuperadmin && (
+        {canBulkDelete && (
           <Button
             type="button"
             variant="outline"

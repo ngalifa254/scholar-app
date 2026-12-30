@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getPastBeneficiaryById } from "@/lib/db";
+import { requirePageAccess } from "@/lib/staff-auth";
 import BeneficiaryDetailClient from "@/components/past-beneficiaries/BeneficiaryDetailClient";
 import type { Metadata } from "next";
 
@@ -14,6 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function BeneficiaryDetailPage({ params }: Props) {
   const { id } = await params;
+  await requirePageAccess("beneficiaries.view");
   const b = await getPastBeneficiaryById(id);
   if (!b) notFound();
   return <BeneficiaryDetailClient beneficiary={b} />;

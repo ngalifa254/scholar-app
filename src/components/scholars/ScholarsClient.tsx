@@ -17,6 +17,7 @@ import {
   Tag,
   Loader2,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import {
@@ -80,11 +81,14 @@ const BULK_STATUSES: Array<{ value: ScholarStatus; label: string }> = [
 
 interface Props {
   initialScholars: Scholar[];
-  /** Deleting and archiving are superadmin-only; the server actions re-check. */
-  isSuperadmin?: boolean;
 }
 
-export default function ScholarsClient({ initialScholars, isSuperadmin = false }: Props) {
+export default function ScholarsClient({ initialScholars }: Props) {
+  // Archiving has its own permission because it deletes the scholar record
+  // once it has been copied across; `updateScholarProgramStatus` re-checks it.
+  const canDelete = useCan("scholars.delete");
+  const canArchive = useCan("scholars.archive");
+  const canBulkDelete = useCan("records.bulk_delete");
   const [scholars, setScholars] = useState<Scholar[]>(initialScholars);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ScholarStatus | "all">("all");
@@ -516,11 +520,9 @@ export default function ScholarsClient({ initialScholars, isSuperadmin = false }
                             </DropdownMenuItem>
                           ) : (
                             <>
-                              {/* Archiving deletes the scholar record once it
-                                  has been copied across, so it is gated with
-                                  the deletes. Removing from the programme is an
-                                  ordinary status change. */}
-                              {isSuperadmin && (
+                              {/* Removing from the programme is an ordinary
+                                  status change, so it is not gated here. */}
+                              {canArchive && (
                                 <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "archived" }); }}>
                                   <Archive className="mr-2 h-4 w-4" /> Archive to Past beneficiaries
                                 </DropdownMenuItem>
@@ -531,7 +533,7 @@ export default function ScholarsClient({ initialScholars, isSuperadmin = false }
                               <DropdownMenuSeparator />
                             </>
                           )}
-                          {isSuperadmin && (
+                          {canDelete && (
                             <DropdownMenuItem
                               className="text-destructive flex items-center gap-2"
                               onClick={() => setDeleteTarget(scholar)}
@@ -580,7 +582,7 @@ export default function ScholarsClient({ initialScholars, isSuperadmin = false }
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" /> Export selected
         </Button>
-        {isSuperadmin && (
+        {canBulkDelete && (
           <Button
             type="button"
             variant="outline"
