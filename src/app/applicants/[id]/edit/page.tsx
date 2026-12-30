@@ -9,7 +9,7 @@ interface Props {
 
 export default async function EditApplicantPage({ params }: Props) {
   const { id } = await params;
-  await requirePageAccess("applicants.view");
+  await requirePageAccess("applicants.edit");
   const applicant = await getApplicantById(id);
   if (!applicant) notFound();
   return <EditApplicantClient applicant={applicant} />;

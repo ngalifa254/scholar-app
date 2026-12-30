@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ExternalLink, FileText, Loader2, MessageSquareText, Upload } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,9 @@ interface Props {
 }
 
 export default function ScholarDocuments({ scholar }: Props) {
+  // An activity note is an edit to the scholar record; a document is an upload.
+  const canEdit = useCan("scholars.edit");
+  const canUpload = useCan("documents.upload");
   const [urls, setUrls] = useState<Record<DocType, string | undefined>>({
     guardian_id: scholar.guardianIdUrl,
     grade8_report: scholar.grade8ReportUrl,
@@ -81,6 +85,7 @@ export default function ScholarDocuments({ scholar }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          {canEdit && (
           <Input
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
@@ -88,6 +93,8 @@ export default function ScholarDocuments({ scholar }: Props) {
             placeholder="Activity subject"
             aria-label="Activity subject"
           />
+          )}
+          {canEdit && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <textarea
               value={note}
@@ -103,7 +110,10 @@ export default function ScholarDocuments({ scholar }: Props) {
               Add activity
             </Button>
           </div>
-          <div className="flex justify-end text-[11px] text-muted-foreground">{note.length}/500 characters</div>
+          )}
+          {canEdit && (
+            <div className="flex justify-end text-[11px] text-muted-foreground">{note.length}/500 characters</div>
+          )}
           {noteError && <p className="text-xs text-destructive">{noteError}</p>}
           {activityLog.length === 0 ? (
             <p className="border-t border-border pt-3 text-xs text-muted-foreground">No activity notes yet.</p>
@@ -156,10 +166,12 @@ export default function ScholarDocuments({ scholar }: Props) {
                     )}
                   </div>
                 </div>
-                <Button type="button" variant="outline" size="sm" disabled={!!uploading} onClick={() => chooseFile(key)} className="h-7 shrink-0 gap-1.5 text-xs">
-                  {isUploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
-                  {url ? "Replace" : "Upload"}
-                </Button>
+                {canUpload && (
+                  <Button type="button" variant="outline" size="sm" disabled={!!uploading} onClick={() => chooseFile(key)} className="h-7 shrink-0 gap-1.5 text-xs">
+                    {isUploading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                    {url ? "Replace" : "Upload"}
+                  </Button>
+                )}
               </div>
             );
           })}

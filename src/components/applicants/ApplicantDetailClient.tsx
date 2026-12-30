@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Loader2,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -62,6 +63,11 @@ const STATUS_ACTIONS: Record<
 };
 
 export default function ApplicantDetailClient({ applicant: app }: Props) {
+  // `updateApplicantStatus` and `addSelectedApplicantToScholars` check these
+  // again; so does the edit page this links to.
+  const canEdit = useCan("applicants.edit");
+  const canSetStatus = useCan("applicants.status");
+  const canPromote = useCan("applicants.promote");
   const router = useRouter();
   const [currentStatus, setCurrentStatus] = useState<ApplicantStatus>(app.status);
   const [updating, setUpdating] = useState(false);
@@ -128,12 +134,14 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
             All applicants
           </Link>
         </Button>
-        <Button asChild>
-          <Link href={`/applicants/${app.id}/edit`} className="flex items-center gap-1.5">
-            <Pencil className="w-4 h-4" />
-            Edit
-          </Link>
-        </Button>
+        {canEdit && (
+          <Button asChild>
+            <Link href={`/applicants/${app.id}/edit`} className="flex items-center gap-1.5">
+              <Pencil className="w-4 h-4" />
+              Edit
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* Hero Card */}
@@ -164,7 +172,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 my-3">
-                  {STATUS_ACTIONS[currentStatus].map((action) => (
+                  {canSetStatus && STATUS_ACTIONS[currentStatus].map((action) => (
                     <Button
                       key={action.value}
                       variant={action.variant}
@@ -176,7 +184,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                       {action.label}
                     </Button>
                   ))}
-                  {currentStatus === "selected" && (
+                  {canPromote && currentStatus === "selected" && (
                     <Button size="sm" disabled={addingToScholars || updating} onClick={handleAddToScholars} className="h-8 gap-1.5 px-3 text-sm">
                       {addingToScholars ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GraduationCap className="h-3.5 w-3.5" />}
                       {addingToScholars ? "Adding…" : "Add to scholars"}

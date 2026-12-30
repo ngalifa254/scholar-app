@@ -143,8 +143,9 @@ interface Props {
 }
 
 export default function ResourcesClient({ initialForms, scholars, applicants, initialFiles }: Props) {
-  // `deleteFormTemplate` re-checks; ManagedFiles asks the same question of its
-  // own buttons rather than taking the answer as a prop.
+  // `deleteFormTemplate` re-checks; ManagedFiles asks the same questions of
+  // its own buttons rather than taking the answers as props.
+  const canEditResources = useCan("resources.edit");
   const canDelete = useCan("resources.delete");
   const [forms, setForms] = useState<FormTemplate[]>(initialForms);
   const [view, setView] = useState<FolderKey | "home">("home");
@@ -471,11 +472,15 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
         >
           {folderForms.length === 0 ? (
             <div className="border-b border-border py-12 text-center text-sm text-muted-foreground">
-              This folder is empty.{" "}
-              <button className="text-primary underline hover:no-underline">
-                Add a form
-              </button>{" "}
-              to get started.
+              This folder is empty.{canEditResources && (
+                <>
+                  {" "}
+                  <button className="text-primary underline hover:no-underline">
+                    Add a form
+                  </button>{" "}
+                  to get started.
+                </>
+              )}
             </div>
           ) : (
             <div className="border-b border-border">
@@ -498,12 +503,16 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem className="flex items-center gap-2">
-                                <Edit2 className="w-4 h-4" /> Edit form
-                              </DropdownMenuItem>
-                              <DropdownMenuItem className="flex items-center gap-2">
-                                <Archive className="w-4 h-4" /> Archive
-                              </DropdownMenuItem>
+                              {canEditResources && (
+                                <>
+                                  <DropdownMenuItem className="flex items-center gap-2">
+                                    <Edit2 className="w-4 h-4" /> Edit form
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem className="flex items-center gap-2">
+                                    <Archive className="w-4 h-4" /> Archive
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                               {canDelete && (
                                 <>
                                   <DropdownMenuSeparator />

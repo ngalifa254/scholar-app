@@ -17,7 +17,9 @@ interface Props {
 }
 
 export default function ManagedFiles({ folder, initialFiles, search = "" }: Props) {
-  // `deleteManagedFormFile` checks this again before it removes the object.
+  // Uploading and renaming are `resources.edit`, deleting is its own
+  // permission; all three actions check again.
+  const canEditFiles = useCan("resources.edit");
   const canDelete = useCan("resources.delete");
   const [files, setFiles] = useState(initialFiles);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -85,6 +87,7 @@ export default function ManagedFiles({ folder, initialFiles, search = "" }: Prop
       </CardHeader>
       <CardContent className="space-y-3">
         {error && <p className="rounded-sm bg-brick-soft px-3 py-1.5 text-xs text-destructive">{error}</p>}
+        {canEditFiles && (
         <div className="flex flex-wrap gap-2">
           <Input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="File name" className="h-9 min-w-40 flex-1" />
           <input ref={fileInputRef} type="file" className="hidden" onChange={(event) => {
@@ -101,6 +104,7 @@ export default function ManagedFiles({ folder, initialFiles, search = "" }: Prop
             Upload
           </Button>
         </div>
+        )}
 
         {visibleFiles.length === 0 ? (
           <p className="border-t border-border pt-3 text-xs text-muted-foreground">No uploaded files in this folder yet.</p>
@@ -142,9 +146,11 @@ export default function ManagedFiles({ folder, initialFiles, search = "" }: Prop
                         </>
                       ) : (
                         <>
-                          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setRenameValue(file.name); setRenamingId(file.id); }} aria-label={`Rename ${file.name}`}>
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
+                          {canEditFiles && (
+                            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setRenameValue(file.name); setRenamingId(file.id); }} aria-label={`Rename ${file.name}`}>
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                           {canDelete && (
                             <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDeleteId(file.id)} aria-label={`Delete ${file.name}`}>
                               <Trash2 className="h-3.5 w-3.5" />

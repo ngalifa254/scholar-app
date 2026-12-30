@@ -9,6 +9,7 @@ import {
   Trash2,
   Plus,
 } from "lucide-react";
+import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,6 +39,10 @@ function urlKey(docType: DocType, app: Applicant): string | undefined {
 interface Props { applicant: Applicant }
 
 export default function DocumentsTab({ applicant }: Props) {
+  // Uploading and removing a document are separate permissions, and the three
+  // actions behind these controls check them again.
+  const canUpload = useCan("documents.upload");
+  const canRemove = useCan("documents.delete");
   const [fixedUrls, setFixedUrls] = useState<Record<DocType, string | undefined>>({
     guardian_id:    applicant.guardianIdUrl,
     grade8_report:  applicant.grade8ReportUrl,
@@ -160,20 +165,22 @@ export default function DocumentsTab({ applicant }: Props) {
                     )}
                   </div>
                 </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isUploading}
-                  onClick={() => triggerFixed(key)}
-                  className="h-7 text-xs gap-1.5 shrink-0"
-                >
-                  {isUploading ? (
-                    <Loader2 className="w-3 h-3 animate-spin" />
-                  ) : (
-                    <Upload className="w-3 h-3" />
-                  )}
-                  {url ? "Replace" : "Upload"}
-                </Button>
+                {canUpload && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isUploading}
+                    onClick={() => triggerFixed(key)}
+                    className="h-7 text-xs gap-1.5 shrink-0"
+                  >
+                    {isUploading ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Upload className="w-3 h-3" />
+                    )}
+                    {url ? "Replace" : "Upload"}
+                  </Button>
+                )}
               </div>
             );
           })}
@@ -216,19 +223,21 @@ export default function DocumentsTab({ applicant }: Props) {
                         {doc.name} <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:text-destructive shrink-0"
-                      disabled={removingUrl === doc.url}
-                      onClick={() => handleRemoveOther(doc.url)}
-                    >
-                      {removingUrl === doc.url ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="w-3.5 h-3.5" />
-                      )}
-                    </Button>
+                    {canRemove && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive hover:text-destructive shrink-0"
+                        disabled={removingUrl === doc.url}
+                        onClick={() => handleRemoveOther(doc.url)}
+                      >
+                        {removingUrl === doc.url ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" />
+                        )}
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>
@@ -242,6 +251,7 @@ export default function DocumentsTab({ applicant }: Props) {
             </p>
           )}
 
+          {canUpload && (
           <div className="flex flex-col sm:flex-row gap-2">
             <Input
               placeholder="Document name (e.g. Death Certificate)"
@@ -274,6 +284,7 @@ export default function DocumentsTab({ applicant }: Props) {
               </Button>
             </div>
           </div>
+          )}
           <input
             ref={otherFileInputRef}
             type="file"

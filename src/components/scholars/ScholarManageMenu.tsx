@@ -15,9 +15,20 @@ interface Props {
   scholar: Scholar;
   /** Archiving deletes the scholar record; `updateScholarProgramStatus` re-checks. */
   canArchive?: boolean;
+  /**
+   * `scholars.edit`. Every status change is an edit to the record, and the
+   * action now requires it as the floor, with `scholars.archive` on top for
+   * the one that deletes. Passed down rather than asked here, because the
+   * detail page already asks it for its own controls.
+   */
+  canEdit?: boolean;
 }
 
-export default function ScholarManageMenu({ scholar, canArchive = false }: Props) {
+export default function ScholarManageMenu({
+  scholar,
+  canArchive = false,
+  canEdit = false,
+}: Props) {
   const router = useRouter();
   const [pendingStatus, setPendingStatus] = useState<ScholarStatus | null>(null);
   const [saving, setSaving] = useState(false);
@@ -50,19 +61,23 @@ export default function ScholarManageMenu({ scholar, canArchive = false }: Props
   return (
     <>
       <ManageMenu label="Manage scholar">
-        <DropdownMenuItem asChild>
-          <Link href={`/scholars/${scholar.id}/edit`}>
-            <Pencil className="h-4 w-4" /> Edit
-          </Link>
-        </DropdownMenuItem>
+        {canEdit && (
+          <DropdownMenuItem asChild>
+            <Link href={`/scholars/${scholar.id}/edit`}>
+              <Pencil className="h-4 w-4" /> Edit
+            </Link>
+          </DropdownMenuItem>
+        )}
         {/* A scholar already out of the programme can only come back to it. */}
         {isRemoved || isArchived ? (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setPendingStatus("active")}>
-              <RotateCcw className="h-4 w-4" /> Restore to active
-            </DropdownMenuItem>
-          </>
+          canEdit && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setPendingStatus("active")}>
+                <RotateCcw className="h-4 w-4" /> Restore to active
+              </DropdownMenuItem>
+            </>
+          )
         ) : (
           <>
             {canArchive && (
@@ -70,13 +85,17 @@ export default function ScholarManageMenu({ scholar, canArchive = false }: Props
                 <Archive className="h-4 w-4" /> Archive
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={() => setPendingStatus("withdrawn")}
-              className="text-destructive focus:text-destructive"
-            >
-              <UserRoundX className="h-4 w-4" /> Remove from program
-            </DropdownMenuItem>
+            {canEdit && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => setPendingStatus("withdrawn")}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <UserRoundX className="h-4 w-4" /> Remove from program
+                </DropdownMenuItem>
+              </>
+            )}
           </>
         )}
       </ManageMenu>
