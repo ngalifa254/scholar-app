@@ -50,6 +50,13 @@ export default function EditApplicantClient({ applicant: original }: Props) {
     lastName: original.lastName,
     email: original.email,
     dateOfBirth: original.dateOfBirth,
+    /*
+     * Nationality and Programme / Subject are no longer shown or edited here,
+     * but they are still read in and submitted back exactly as they were. The
+     * action writes every field of this form, so leaving them out of the
+     * payload would overwrite the stored values with nothing -- and the
+     * applicants list, its search and the CSV export all still read them.
+     */
     nationality: original.nationality,
     institution: original.institution,
     program: original.program,
@@ -218,15 +225,9 @@ export default function EditApplicantClient({ applicant: original }: Props) {
                 <Input id="age" type="number" min="10" max="20" value={form.age} onChange={(e) => set("age", e.target.value)} />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="nationality">Nationality</Label>
-                <Input id="nationality" value={form.nationality} onChange={(e) => set("nationality", e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="location">Location</Label>
-                <Input id="location" value={form.location} onChange={(e) => set("location", e.target.value)} />
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="location">Location</Label>
+              <Input id="location" value={form.location} onChange={(e) => set("location", e.target.value)} />
             </div>
           </CardContent>
         </Card>
@@ -242,10 +243,6 @@ export default function EditApplicantClient({ applicant: original }: Props) {
               <Input id="school" value={form.institution} onChange={(e) => set("institution", e.target.value)} />
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="programme-subject">Programme / Subject</Label>
-                <Input id="programme-subject" value={form.program} onChange={(e) => set("program", e.target.value)} />
-              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grade">Grade</Label>
                 <Select value={form.yearOfStudy} onValueChange={(v) => set("yearOfStudy", v)}>

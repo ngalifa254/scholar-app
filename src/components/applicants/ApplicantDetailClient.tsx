@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Pencil,
   Mail,
-  MapPin,
   Calendar,
   GraduationCap,
   Loader2,
@@ -200,9 +199,6 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   <span className="flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5" /> {app.email || "—"}
                   </span>
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5" /> {app.nationality}
-                  </span>
                   {app.age > 0 && (
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5" /> Age {app.age}
@@ -264,10 +260,6 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Character</span>
                     <span className="font-semibold">{CHARACTER_LABELS[app.characterLeadership] ?? "—"}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Programme</span>
-                    <span className="font-semibold text-right">{app.program || "—"}</span>
                   </div>
                 </CardContent>
               </Card>
