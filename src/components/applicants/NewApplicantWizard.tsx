@@ -30,7 +30,7 @@ import type { ChildStatus, StoredAcademicMerit, CharacterLeadership } from "@/ty
 const STEPS = [
   { id: 1, label: "Personal", desc: "Basic information" },
   { id: 2, label: "Family", desc: "Guardian & status" },
-  { id: 3, label: "Assessment", desc: "CBC & hardship" },
+  { id: 3, label: "Assessment", desc: "Character & hardship" },
   { id: 4, label: "Review", desc: "Confirm & submit" },
 ];
 
@@ -272,7 +272,7 @@ export default function NewApplicantWizard() {
 
       {/* Step 3: Assessment */}
       {step === 3 && (
-        <FormSection title="Academic assessment" description="CBC performance levels and hardship indicators. KJSEA results are entered on the applicant's edit page once the record exists.">
+        <FormSection title="Academic assessment" description="Character and hardship indicators. KJSEA results are entered on the applicant's edit page once the record exists.">
           <div className="space-y-3">
               {/*
                 * No CBC level here. The field still exists on the record and
