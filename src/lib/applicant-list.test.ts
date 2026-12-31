@@ -18,7 +18,13 @@ import {
   type ApplicantFilters,
 } from "./applicant-list";
 import { academicBand, academicScore } from "./scoring";
-import { KJSEA_BANDS, KJSEA_SUBJECTS, academicBandForScore, kjseaPointsLabel } from "./kjsea";
+import {
+  KJSEA_BANDS,
+  KJSEA_SUBJECTS,
+  academicBandForScore,
+  kjseaPointsLabel,
+  kjseaProgressLabel,
+} from "./kjsea";
 import type { AcademicMerit, Applicant, KjseaGrades, KjseaLevel } from "@/types";
 
 const NO_FILTERS: ApplicantFilters = { search: "", status: "all", academic: "all" };
@@ -162,16 +168,60 @@ test("sorting by Academic is not sorting by the stored CBC level", () => {
   );
 });
 
-test("a part-entered result sheet is scored out of what was graded", () => {
-  // Three EE1s is 24 of 24, so it outranks nine ME2s -- the score is a rate,
-  // not a running total, which is the whole reason sorting is not on points.
-  const partial = applicant({ id: "partial-ee", kjseaGrades: graded("EE1", 3) });
-  assert.equal(kjseaPointsLabel(partial.kjseaGrades), "24/72");
-  assert.equal(academicScore(partial), 100);
+test("a part-entered sheet sorts on its CBC level, not on its points", () => {
+  // Three EE1s is a quarter of a result sheet, not a perfect one. It sorts
+  // where its CBC level puts it -- here "be", at the very bottom -- so a
+  // mostly blank sheet can never outrank a finished one.
+  const partial = applicant({ id: "partial-ee", kjseaGrades: graded("EE1", 3), academicMerit: "be" });
+  assert.equal(kjseaPointsLabel(partial.kjseaGrades), null);
+  assert.equal(kjseaProgressLabel(partial.kjseaGrades), "3 of 9");
+  assert.equal(academicScore(partial), 20);
+  assert.equal(academicBand(partial), "be");
+
   const order = ids(sortApplicants([...ROSTER, partial], { key: "academic", dir: "desc" }));
-  assert.ok(order.indexOf("partial-ee") < order.indexOf("graded-me"));
+  assert.ok(order.indexOf("partial-ee") > order.indexOf("graded-me"));
+  assert.ok(order.indexOf("partial-ee") > order.indexOf("plain-ae"));
+
+  // And it filters into the band its level says, not into Exceeds.
+  const ee = ids(filterApplicants([...ROSTER, partial], { ...NO_FILTERS, academic: "ee" }));
+  assert.ok(!ee.includes("partial-ee"), "a 3-of-9 sheet shows under Exceeds Expectation");
+  const be = ids(filterApplicants([...ROSTER, partial], { ...NO_FILTERS, academic: "be" }));
+  assert.ok(be.includes("partial-ee"));
 });
 
+test("the ninth grade is what moves an applicant up the list", () => {
+  // Eight EE1s and a CBC level of "be" sits at the bottom; the ninth grade
+  // sends the same applicant to the top. Nothing else about the record moves.
+  const eight = applicant({ id: "nearly", kjseaGrades: graded("EE1", 8), academicMerit: "be" });
+  const nine = applicant({
+    id: "nearly",
+    kjseaGrades: graded("EE1", 9),
+    academicMerit: "be",
+  });
+  assert.equal(academicScore(eight), 20);
+  assert.equal(academicScore(nine), 100);
+
+  const withEight = ids(sortApplicants([...ROSTER, eight], { key: "academic", dir: "desc" }));
+  const withNine = ids(sortApplicants([...ROSTER, nine], { key: "academic", dir: "desc" }));
+  // With eight, it is scored on "be" and ranks below everyone the level
+  // puts it below -- only the applicant whose finished sheet is nine BE2s
+  // (13) comes lower.
+  assert.ok(withEight.indexOf("nearly") > withEight.indexOf("plain-ae"));
+  assert.ok(withEight.indexOf("nearly") > withEight.indexOf("graded-me"));
+  assert.equal(withEight.indexOf("nearly"), withEight.length - 2);
+  // With nine, the very same record is at the top. Stated tie-safely:
+  // nobody ranked above it scores less than it does. Three applicants reach
+  // 100 here, and a stable sort leaves a tie in roster order, so asserting
+  // an exact index would be asserting the roster, not the ranking.
+  const rankedAbove = withNine.slice(0, withNine.indexOf("nearly"));
+  const sortedRoster = sortApplicants([...ROSTER, nine], { key: "academic", dir: "desc" });
+  for (const id of rankedAbove) {
+    const other = sortedRoster.find((a) => a.id === id)!;
+    assert.equal(academicScore(other), 100, `${id} outranks a finished EE1 sheet`);
+  }
+  assert.ok(withNine.indexOf("nearly") < withNine.indexOf("plain-me"));
+  assert.ok(withNine.indexOf("nearly") < withNine.indexOf("graded-me"));
+});
 test("sorting does not mutate the list it is given", () => {
   const original = ids(ROSTER);
   sortApplicants(ROSTER, { key: "academic", dir: "asc" });

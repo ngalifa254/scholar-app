@@ -3,8 +3,10 @@
 import {
   KJSEA_LEVELS,
   KJSEA_MAX_POINTS,
-  KJSEA_POINTS_PER_SUBJECT,
+  KJSEA_PARTIAL_NOTE,
   KJSEA_SUBJECTS,
+  hasKjseaGrades,
+  isKjseaComplete,
   kjseaAcademicScore,
   kjseaGradedCount,
   kjseaLevelEntry,
@@ -28,18 +30,42 @@ import type { KjseaGrades, KjseaLevel } from "@/types";
  */
 const BLANK = "none";
 
-/** "Total: 54 / 72 points", and the 0–100 academic merit that comes from it. */
+/**
+ * What the grades add up to, and where academic merit is coming from because
+ * of it.
+ *
+ * Three states, because there are three: nothing entered, part entered, and
+ * finished. The middle one is the one worth being plain about -- the points
+ * are on screen but they are not what the applicant is scored on, and only
+ * saying so stops the number being read as the score.
+ */
 function KjseaTotals({ grades }: { grades: KjseaGrades }) {
   const points = kjseaTotalPoints(grades);
   const graded = kjseaGradedCount(grades);
   const score = kjseaAcademicScore(grades);
 
-  if (score === null) {
+  if (!hasKjseaGrades(grades)) {
     return (
       <p className="text-sm text-muted-foreground">
-        No learning areas graded yet. Academic merit is scored from the CBC level below until a
-        grade is entered.
+        No learning areas entered. Academic merit is scored from the CBC level below until all{" "}
+        {KJSEA_SUBJECTS.length} are entered.
       </p>
+    );
+  }
+
+  if (!isKjseaComplete(grades) || score === null) {
+    return (
+      <div className="border-t border-border pt-3">
+        <p className="text-sm font-medium">
+          {graded} of {KJSEA_SUBJECTS.length} entered{" "}
+          <span className="font-normal text-muted-foreground">
+            &mdash; {KJSEA_PARTIAL_NOTE}
+          </span>
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {points} points so far. Academic merit is still scored from the CBC level below.
+        </p>
+      </div>
     );
   }
 
@@ -47,12 +73,6 @@ function KjseaTotals({ grades }: { grades: KjseaGrades }) {
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border pt-3">
       <p className="text-sm font-medium">
         Total: {points} / {KJSEA_MAX_POINTS} points
-        {graded < KJSEA_SUBJECTS.length && (
-          <span className="ml-1 font-normal text-muted-foreground">
-            ({graded} of {KJSEA_SUBJECTS.length} graded, so scored out of{" "}
-            {graded * KJSEA_POINTS_PER_SUBJECT})
-          </span>
-        )}
       </p>
       <p className="text-sm text-muted-foreground">
         Academic merit <span className={`font-bold ${getScoreColor(score)}`}>{score}/100</span>
@@ -60,7 +80,6 @@ function KjseaTotals({ grades }: { grades: KjseaGrades }) {
     </div>
   );
 }
-
 /**
  * One dropdown per learning area, with the running total underneath.
  *
@@ -117,9 +136,7 @@ export function KjseaResultsEditor({
 
 /** The same results read-only: every graded area, its points, and the total. */
 export function KjseaResultsSummary({ grades }: { grades: KjseaGrades }) {
-  const graded = kjseaGradedCount(grades);
-
-  if (graded === 0) {
+  if (!hasKjseaGrades(grades)) {
     return (
       <p className="text-sm text-muted-foreground">
         No KJSEA results recorded. Academic merit is scored from the CBC level.

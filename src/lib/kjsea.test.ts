@@ -12,10 +12,13 @@ import {
   KJSEA_POINTS_PER_SUBJECT,
   KJSEA_SUBJECTS,
   hasKjseaGrades,
+  isKjseaComplete,
   isKjseaLevel,
+  isKjseaPartial,
   kjseaAcademicScore,
-  kjseaAvailablePoints,
   kjseaGradedCount,
+  kjseaPointsLabel,
+  kjseaProgressLabel,
   kjseaGradedSubjects,
   kjseaLevelPoints,
   kjseaTotalPoints,
@@ -92,17 +95,23 @@ test("no grades scores nothing at all, which is how the fallback is signalled", 
   for (const empty of [undefined, {} as KjseaGrades]) {
     assert.equal(kjseaGradedCount(empty), 0);
     assert.equal(kjseaTotalPoints(empty), 0);
-    assert.equal(kjseaAvailablePoints(empty), 0);
     assert.equal(kjseaAcademicScore(empty), null);
     assert.equal(hasKjseaGrades(empty), false);
+    assert.equal(isKjseaComplete(empty), false);
+    assert.equal(isKjseaPartial(empty), false);
+    assert.equal(kjseaPointsLabel(empty), null);
+    assert.equal(kjseaProgressLabel(empty), null);
   }
 });
 
 test("every learning area at EE1 is 72 of 72 points and scores 100", () => {
   const grades = allAt("EE1");
   assert.equal(kjseaTotalPoints(grades), 72);
-  assert.equal(kjseaAvailablePoints(grades), 72);
   assert.equal(kjseaAcademicScore(grades), 100);
+  assert.equal(isKjseaComplete(grades), true);
+  assert.equal(isKjseaPartial(grades), false);
+  assert.equal(kjseaPointsLabel(grades), "72/72");
+  assert.equal(kjseaProgressLabel(grades), null);
 });
 
 test("every learning area at BE2 is 9 of 72 points, the floor", () => {
@@ -113,22 +122,62 @@ test("every learning area at BE2 is 9 of 72 points, the floor", () => {
   assert.equal(kjseaAcademicScore(grades), 13);
 });
 
-test("a partly graded record is scored out of what was graded", () => {
-  // Three subjects, 8 + 6 + 4 = 18 of a possible 24.
-  const grades = parseKjseaGrades({ english: "EE1", mathematics: "ME1", kiswahili: "AE1" });
-  assert.equal(kjseaGradedCount(grades), 3);
-  assert.equal(kjseaTotalPoints(grades), 18);
-  assert.equal(kjseaAvailablePoints(grades), 24);
-  assert.equal(kjseaAcademicScore(grades), 75);
+test("eight of nine falls back: a part-entered sheet is not scored on points", () => {
+  // The rule. One blank learning area and the sheet does not count, however
+  // good the other eight are: a result is only comparable with another when
+  // both are out of the same 72.
+  const grades = parseKjseaGrades(
+    Object.fromEntries(KJSEA_SUBJECTS.slice(0, 8).map((s) => [s.id, "EE1"]))
+  );
+  assert.equal(kjseaGradedCount(grades), 8);
+  assert.equal(kjseaTotalPoints(grades), 64);
+  assert.equal(isKjseaComplete(grades), false);
+  assert.equal(isKjseaPartial(grades), true);
+  assert.equal(kjseaAcademicScore(grades), null);
+  // Shown as progress, never as points -- the points were not scored on.
+  assert.equal(kjseaPointsLabel(grades), null);
+  assert.equal(kjseaProgressLabel(grades), "8 of 9");
 });
 
-test("one learning area graded is enough to score from", () => {
-  const grades = parseKjseaGrades({ mathematics: "ME2" });
-  assert.equal(hasKjseaGrades(grades), true);
-  assert.equal(kjseaAvailablePoints(grades), 8);
-  assert.equal(kjseaAcademicScore(grades), 63); // 5/8
+test("the ninth grade switches it over", () => {
+  const eight = parseKjseaGrades(
+    Object.fromEntries(KJSEA_SUBJECTS.slice(0, 8).map((s) => [s.id, "EE1"]))
+  );
+  const nine = { ...eight, [KJSEA_SUBJECTS[8].id]: "BE2" } as KjseaGrades;
+  assert.equal(kjseaAcademicScore(eight), null);
+  // 64 + 1 = 65 of 72.
+  assert.equal(kjseaTotalPoints(nine), 65);
+  assert.equal(kjseaAcademicScore(nine), 90);
+  assert.equal(kjseaPointsLabel(nine), "65/72");
+  assert.equal(kjseaProgressLabel(nine), null);
 });
 
+test("every count from one to eight falls back, and only nine does not", () => {
+  for (let entered = 1; entered <= KJSEA_SUBJECTS.length; entered += 1) {
+    const grades = parseKjseaGrades(
+      Object.fromEntries(KJSEA_SUBJECTS.slice(0, entered).map((s) => [s.id, "ME1"]))
+    );
+    const complete = entered === KJSEA_SUBJECTS.length;
+    assert.equal(isKjseaComplete(grades), complete, `${entered} entered`);
+    assert.equal(isKjseaPartial(grades), !complete, `${entered} entered`);
+    assert.equal(
+      kjseaAcademicScore(grades) === null,
+      !complete,
+      `${entered} of 9 is scored on the wrong source`
+    );
+  }
+});
+
+test("a grade under an unknown area cannot complete a sheet", () => {
+  // Eight real areas plus something that is not an area is still eight.
+  const grades = parseKjseaGrades({
+    ...Object.fromEntries(KJSEA_SUBJECTS.slice(0, 8).map((s) => [s.id, "EE1"])),
+    home_science: "EE1",
+  });
+  assert.equal(kjseaGradedCount(grades), 8);
+  assert.equal(isKjseaComplete(grades), false);
+  assert.equal(kjseaAcademicScore(grades), null);
+});
 test("the graded areas come back in the order the areas are listed", () => {
   const grades = parseKjseaGrades({ mathematics: "EE1", english: "BE2" });
   assert.deepEqual(
@@ -184,6 +233,35 @@ test("an existing record's total does not move until grades are entered", () => 
   assert.equal(computeScore({ ...applicant, kjseaGrades: undefined }), 81);
 });
 
+test("eight of nine leaves the weighted total exactly where it was", () => {
+  // The rule, end to end: the score an applicant carries does not move until
+  // the ninth grade lands, however good the first eight are.
+  const eightAtEe1 = parseKjseaGrades(
+    Object.fromEntries(KJSEA_SUBJECTS.slice(0, 8).map((s) => [s.id, "EE1"]))
+  );
+  const applicant = { ...BASE, academicMerit: "me" as const };
+  assert.equal(computeScore(applicant), 81);
+  assert.equal(computeScore({ ...applicant, kjseaGrades: eightAtEe1 }), 81);
+  assert.equal(scoredFromKjsea({ kjseaGrades: eightAtEe1 }), false);
+
+  // The ninth grade is what changes it.
+  const nineAtEe1 = { ...eightAtEe1, [KJSEA_SUBJECTS[8].id]: "EE1" } as KjseaGrades;
+  assert.equal(computeScore({ ...applicant, kjseaGrades: nineAtEe1 }), 90);
+  assert.equal(scoredFromKjsea({ kjseaGrades: nineAtEe1 }), true);
+});
+
+test("a part-entered sheet bands and scores as its CBC level, not as its points", () => {
+  const threeAtEe1 = parseKjseaGrades(
+    Object.fromEntries(KJSEA_SUBJECTS.slice(0, 3).map((s) => [s.id, "EE1"]))
+  );
+  for (const level of ["ee", "me", "ae", "be"] as const) {
+    assert.equal(
+      academicScore({ academicMerit: level, kjseaGrades: threeAtEe1 }),
+      ACADEMIC_SCORES[level],
+      `${level} with three areas entered is not scored from the level`
+    );
+  }
+});
 test("entering grades moves the academic dimension and nothing else", () => {
   const applicant = { ...BASE, academicMerit: "me" as const };
   // 100*0.4 + 100*0.3 + 100*0.2 + 0*0.1 = 90.

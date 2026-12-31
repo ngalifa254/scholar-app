@@ -31,7 +31,12 @@ import {
   scoreDimensions,
   scoredFromKjsea,
 } from "@/lib/scoring";
-import { KJSEA_MAX_POINTS, kjseaTotalPoints } from "@/lib/kjsea";
+import {
+  KJSEA_MAX_POINTS,
+  KJSEA_PARTIAL_NOTE,
+  kjseaProgressLabel,
+  kjseaTotalPoints,
+} from "@/lib/kjsea";
 import { KjseaResultsSummary } from "@/components/applicants/KjseaResults";
 import DocumentsTab from "@/components/applicants/DocumentsTab";
 import { addSelectedApplicantToScholars, updateApplicantStatus } from "@/lib/actions";
@@ -103,10 +108,11 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
   /*
    * Read from the same functions the score was written with, so the breakdown
    * cannot drift from the total above it -- and so academic merit reads from
-   * the KJSEA points whenever any learning area is graded.
+   * the KJSEA points exactly when the scoring does.
    */
   const dimensions = scoreDimensions(app);
   const fromKjsea = scoredFromKjsea(app);
+  const partialProgress = kjseaProgressLabel(app.kjseaGrades);
   const hardshipScore = dimensions.hardship;
 
   const breakdown = [
@@ -115,9 +121,13 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
       label: "Academic merit",
       weight: "30%",
       score: dimensions.academic,
+      // Names the source every time, because there are two and the number
+      // alone does not say which one produced it.
       note: fromKjsea
-        ? `KJSEA, ${kjseaTotalPoints(app.kjseaGrades)} of ${KJSEA_MAX_POINTS} points`
-        : "CBC level, no KJSEA results entered",
+        ? `from KJSEA, ${kjseaTotalPoints(app.kjseaGrades)} of ${KJSEA_MAX_POINTS} points`
+        : partialProgress
+          ? `from the CBC level — ${partialProgress} KJSEA areas entered, ${KJSEA_PARTIAL_NOTE}`
+          : "from the CBC level — no KJSEA results entered",
     },
     { label: "Character & Leadership", weight: "20%", score: dimensions.character, note: "" },
     { label: "Hardship indicators", weight: "10%", score: hardshipScore, note: "" },
@@ -235,6 +245,11 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
             <Card>
               <CardHeader>
                 <CardTitle>KJSEA results</CardTitle>
+                {partialProgress && (
+                  <p className="text-sm text-muted-foreground">
+                    {partialProgress} entered &mdash; {KJSEA_PARTIAL_NOTE}.
+                  </p>
+                )}
               </CardHeader>
               <CardContent>
                 <KjseaResultsSummary grades={app.kjseaGrades ?? {}} />

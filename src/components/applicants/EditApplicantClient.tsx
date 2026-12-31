@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { updateApplicant } from "@/lib/actions";
 import { KjseaResultsEditor } from "@/components/applicants/KjseaResults";
+import { KJSEA_PARTIAL_NOTE, kjseaProgressLabel } from "@/lib/kjsea";
 import type { Applicant, ApplicantStatus, KjseaGrades } from "@/types";
 
 const STATUS_OPTIONS: Array<{ value: ApplicantStatus; label: string }> = [
@@ -298,10 +299,18 @@ export default function EditApplicantClient({ applicant: original }: Props) {
           <CardContent className="space-y-5">
             <div className="space-y-3">
               <div>
-                <h3 className="text-sm font-medium leading-none">KJSEA results</h3>
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <h3 className="text-sm font-medium leading-none">KJSEA results</h3>
+                  {kjseaProgressLabel(kjseaGrades) && (
+                    <p className="text-xs text-muted-foreground">
+                      {kjseaProgressLabel(kjseaGrades)} entered &mdash; {KJSEA_PARTIAL_NOTE}
+                    </p>
+                  )}
+                </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  One level per learning area, EE1 (8 points) down to BE2 (1 point). Entering any
-                  of them scores academic merit from the points instead of the CBC level.
+                  One level per learning area, EE1 (8 points) down to BE2 (1 point). All nine
+                  score academic merit from the points; fewer leaves it on the CBC level, so a
+                  part-entered sheet is never compared against a full one.
                 </p>
               </div>
               <KjseaResultsEditor grades={kjseaGrades} onChange={setKjseaGrades} />

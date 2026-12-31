@@ -132,35 +132,44 @@ export function kjseaTotalPoints(grades: KjseaGrades | undefined): number {
   return kjseaGradedSubjects(grades).reduce((total, { entry }) => total + entry.points, 0);
 }
 
-/**
- * The most the graded learning areas could have been worth: 8 a subject.
- *
- * Counted over the subjects graded, not over all nine, so a record with three
- * subjects entered is scored out of 24 rather than being punished for the six
- * that are still blank.
- */
-export function kjseaAvailablePoints(grades: KjseaGrades | undefined): number {
-  return kjseaGradedCount(grades) * KJSEA_POINTS_PER_SUBJECT;
-}
-
-/**
- * Academic merit as a 0–100 score, or `null` when no learning area is graded.
- *
- * `null` is the signal the scoring falls back to the old EE/ME/AE/BE level on,
- * so it has to stay distinct from a real score of 0 — which BE2 across the
- * board cannot produce anyway, since the floor is 1 point a subject.
- */
-export function kjseaAcademicScore(grades: KjseaGrades | undefined): number | null {
-  const available = kjseaAvailablePoints(grades);
-  if (available === 0) return null;
-  return Math.round((kjseaTotalPoints(grades) / available) * 100);
-}
-
-/** Whether these grades are what academic merit should be scored from. */
+/** Whether any learning area has been graded at all. */
 export function hasKjseaGrades(grades: KjseaGrades | undefined): boolean {
   return kjseaGradedCount(grades) > 0;
 }
 
+/**
+ * Whether all nine learning areas carry a grade.
+ *
+ * The one question that decides where academic merit comes from. A result
+ * sheet is only comparable with another when both are out of the same 72:
+ * scoring a part-entered one out of what happens to be filled in reads three
+ * EE1s as a perfect result, which ranks a child whose sheet is mostly blank
+ * above one graded ME1 across the board. So a sheet counts when it is
+ * finished, and until then the applicant is scored from their CBC level,
+ * exactly as one with no grades at all is.
+ */
+export function isKjseaComplete(grades: KjseaGrades | undefined): boolean {
+  return kjseaGradedCount(grades) === KJSEA_SUBJECTS.length;
+}
+
+/** Whether a sheet has been started but not finished: 1 to 8 of the nine. */
+export function isKjseaPartial(grades: KjseaGrades | undefined): boolean {
+  return hasKjseaGrades(grades) && !isKjseaComplete(grades);
+}
+
+/**
+ * Academic merit as a 0-100 score, or `null` when the sheet is not finished.
+ *
+ * `null` is the signal the scoring falls back to the old EE/ME/AE/BE level on,
+ * and it covers both an untouched sheet and a part-entered one -- which are
+ * the same thing as far as a score is concerned. It has to stay distinct from
+ * a real score of 0, which nine BE2s cannot produce anyway: the floor is one
+ * point a subject, so a complete sheet never scores below 13.
+ */
+export function kjseaAcademicScore(grades: KjseaGrades | undefined): number | null {
+  if (!isKjseaComplete(grades)) return null;
+  return Math.round((kjseaTotalPoints(grades) / KJSEA_MAX_POINTS) * 100);
+}
 /**
  * The four achievement bands, which is how a result is talked about when a
  * single level per learning area is too much detail — a filter, say.
@@ -201,8 +210,29 @@ export function academicBandForScore(score: number): AcademicMerit {
     .id;
 }
 
-/** "54/72", the way a graded result sheet is shown in a list. */
+/**
+ * "54/72", for a finished result sheet, and `null` for anything else.
+ *
+ * Deliberately null for a part-entered sheet: showing points for one would
+ * read as the number the applicant was scored on, and they were not.
+ * `kjseaProgressLabel` is what a part-entered sheet gets instead.
+ */
 export function kjseaPointsLabel(grades: KjseaGrades | undefined): string | null {
-  if (!hasKjseaGrades(grades)) return null;
+  if (!isKjseaComplete(grades)) return null;
   return `${kjseaTotalPoints(grades)}/${KJSEA_MAX_POINTS}`;
 }
+
+/**
+ * "3 of 9", for a sheet that has been started but not finished.
+ *
+ * `null` for an untouched sheet, which has nothing to report, and for a
+ * finished one, which gets its points instead.
+ */
+export function kjseaProgressLabel(grades: KjseaGrades | undefined): string | null {
+  if (!isKjseaPartial(grades)) return null;
+  return `${kjseaGradedCount(grades)} of ${KJSEA_SUBJECTS.length}`;
+}
+
+/** The sentence a part-entered sheet carries wherever there is room for one. */
+export const KJSEA_PARTIAL_NOTE =
+  "KJSEA points count once all " + KJSEA_SUBJECTS.length + " are entered";

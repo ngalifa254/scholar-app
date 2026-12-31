@@ -350,18 +350,23 @@ Each of four criteria is scored 0–100, then combined into a single
 
 - **Family situation** — Double Orphan 100, Single Orphan 75, Child of Disabled
   Parent 60, Raised by Guardian 50, Both Parents Present 30.
-- **Academic merit** — from **KJSEA points** when any learning area is graded,
-  and from the older CBC level when none is. KNEC grades each learning area on
+- **Academic merit** — from **KJSEA points** for a finished result sheet, and
+  from the older CBC level for every other applicant. KNEC grades each area on
   eight levels: EE1 8, EE2 7, ME1 6, ME2 5, AE1 4, AE2 3, BE1 2, BE2 1 points.
   There are nine learning areas, so the maximum is 72. The 0–100 score is
-  total ÷ (8 × learning areas graded) × 100 — **divided by what was graded**,
-  not by 72, so a part-entered result sheet is not punished for its blanks.
+  total ÷ 72 × 100, and **only when all nine carry a grade**. With one to
+  eight entered the applicant is scored from their CBC level, exactly as one
+  with no grades at all is: a result sheet is only comparable with another
+  when both are out of the same 72, and scoring a part-entered one out of
+  what happens to be filled in reads three EE1s as a perfect result — ranking
+  a child whose sheet is mostly blank above one graded ME1 throughout.
+  `isKjseaComplete` is the one place that question is asked.
   Grades live in the additive `kjsea_grades` map on the applicant, keyed by
   learning area id; a grade stored under an id that is no longer in the list is
   kept in the record and left out of the total. The **fallback** keeps every
   existing score where it is: `academic_merit` (`ee` 100, `me` 70, `ae` 45,
-  `be` 20) is untouched and still scores any applicant with no grades entered,
-  so nothing moves until someone types grades in. **The nine learning areas in
+  `be` 20) is untouched and still scores every applicant whose sheet is not
+  finished, so nothing moves until the ninth grade lands. **The nine learning areas in
   `kjsea.ts` have not been checked against the official KNEC list** — the file
   says so, and it should be confirmed before anyone relies on the totals.
 - **Character & leadership** — Excellent 100, Good 75, Average 50,
@@ -378,11 +383,15 @@ in its own band and a record that was never graded keeps the band its level
 always meant. `KJSEA_BANDS` and `academicBandForScore` are in `kjsea.ts`;
 `academicBand` in `scoring.ts` resolves an applicant of either kind.
 
-The Applicants list's **Academic** column shows `54/72` for a graded applicant
-and the CBC level for the rest, and sorts on the same 0–100 score the ranking
-uses — not on the stored level, which for a graded applicant is a leftover, and
-not on raw points, which are out of a different maximum when a result sheet is
-part-entered. Which rows the list shows and in what order lives in
+The Applicants list's **Academic** column shows `54/72` for a finished result
+sheet, and the CBC level otherwise — with `· 3 of 9` beside it when a sheet is
+part-entered, so the row never implies points the applicant was not scored on
+and the gap is still visible from the list. It sorts on the same 0–100 score
+the ranking uses, not on the stored level (a leftover once a sheet is
+finished) and not on raw points. The profile, the edit form and the quick-look
+sheet all say `3 of 9 entered — KJSEA points count once all 9 are entered`
+(`KJSEA_PARTIAL_NOTE`), and the score breakdown names which source produced
+the number. Which rows the list shows and in what order lives in
 `src/lib/applicant-list.ts`, pure and tested against real applicants, because
 Export writes exactly the rows the filters leave on screen.
 

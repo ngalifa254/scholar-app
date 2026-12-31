@@ -67,7 +67,12 @@ import {
 } from "@/lib/utils";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import { ACADEMIC_LABELS, CHILD_STATUS_LABELS } from "@/lib/scoring";
-import { KJSEA_BANDS, kjseaPointsLabel } from "@/lib/kjsea";
+import {
+  KJSEA_BANDS,
+  KJSEA_PARTIAL_NOTE,
+  kjseaPointsLabel,
+  kjseaProgressLabel,
+} from "@/lib/kjsea";
 import { visibleApplicants, type SortKey } from "@/lib/applicant-list";
 import type { Applicant, ApplicantStatus, AcademicMerit, AppSettings } from "@/types";
 
@@ -558,9 +563,12 @@ export default function ApplicantsClient({
                       </span>
                     </TableCell>
                     {/*
-                      * KJSEA points when the result sheet has been entered,
-                      * and the CBC level when it has not -- the same choice
-                      * the score itself makes.
+                      * KJSEA points for a finished result sheet, and the CBC
+                      * level otherwise -- the same choice the score itself
+                      * makes. A part-entered sheet shows the level it is
+                      * actually scored on, with how far along it is beside
+                      * it, so the row never implies points it was not scored
+                      * on and the gap is still visible from the list.
                       */}
                     <TableCell className="hidden lg:table-cell">
                       {kjseaPointsLabel(app.kjseaGrades) ? (
@@ -568,7 +576,14 @@ export default function ApplicantsClient({
                           {kjseaPointsLabel(app.kjseaGrades)}
                         </span>
                       ) : (
-                        <span className="text-sm">{app.academicMerit?.toUpperCase() ?? "—"}</span>
+                        <span className="whitespace-nowrap text-sm">
+                          {app.academicMerit?.toUpperCase() ?? "—"}
+                          {kjseaProgressLabel(app.kjseaGrades) && (
+                            <span className="text-muted-foreground">
+                              {" "}&middot; {kjseaProgressLabel(app.kjseaGrades)}
+                            </span>
+                          )}
+                        </span>
                       )}
                     </TableCell>
                     <TableCell>
@@ -726,8 +741,20 @@ export default function ApplicantsClient({
                 <div><p className="text-xs text-muted-foreground">Year of study</p><p className="mt-1 font-medium">{detailTarget.yearOfStudy}</p></div>
                 <div><p className="text-xs text-muted-foreground">Applied</p><p className="mt-1 font-medium">{formatDate(detailTarget.appliedDate)}</p></div>
                 <div><p className="text-xs text-muted-foreground">Family situation</p><p className="mt-1 font-medium">{CHILD_STATUS_LABELS[detailTarget.childStatus] ?? detailTarget.childStatus}</p></div>
-                {/* The points when they exist, so the sheet agrees with the row. */}
-                <div><p className="text-xs text-muted-foreground">Academic merit</p><p className="mt-1 font-medium">{kjseaPointsLabel(detailTarget.kjseaGrades) ? `KJSEA ${kjseaPointsLabel(detailTarget.kjseaGrades)} points` : ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}</p></div>
+                {/* The same rule as the row, so the two always agree. */}
+                <div>
+                  <p className="text-xs text-muted-foreground">Academic merit</p>
+                  <p className="mt-1 font-medium">
+                    {kjseaPointsLabel(detailTarget.kjseaGrades)
+                      ? `KJSEA ${kjseaPointsLabel(detailTarget.kjseaGrades)} points`
+                      : ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}
+                  </p>
+                  {kjseaProgressLabel(detailTarget.kjseaGrades) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {kjseaProgressLabel(detailTarget.kjseaGrades)} entered &mdash; {KJSEA_PARTIAL_NOTE}
+                    </p>
+                  )}
+                </div>
                 <div><p className="text-xs text-muted-foreground">Guardian</p><p className="mt-1 font-medium">{detailTarget.guardianName || "—"}</p></div>
                 <div><p className="text-xs text-muted-foreground">Guardian contact</p><p className="mt-1 font-medium">{detailTarget.guardianContact || "—"}</p></div>
               </div>

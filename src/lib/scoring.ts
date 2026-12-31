@@ -1,4 +1,4 @@
-import { academicBandForScore, hasKjseaGrades, kjseaAcademicScore } from "./kjsea";
+import { academicBandForScore, isKjseaComplete, kjseaAcademicScore } from "./kjsea";
 import type { AcademicMerit, Applicant } from "@/types";
 
 export const CHILD_STATUS_LABELS: Record<string, string> = {
@@ -112,9 +112,14 @@ export function academicBand(
   return academicBandForScore(academicScore(applicant));
 }
 
-/** Whether academic merit came from KJSEA points rather than the CBC level. */
+/**
+ * Whether academic merit came from KJSEA points rather than the CBC level.
+ *
+ * True only for a finished result sheet. A part-entered one is scored from the
+ * level, so it answers false -- the same as a sheet nobody has touched.
+ */
 export function scoredFromKjsea(applicant: Pick<ScoringInput, "kjseaGrades">): boolean {
-  return hasKjseaGrades(applicant.kjseaGrades);
+  return isKjseaComplete(applicant.kjseaGrades);
 }
 
 /** How many hardship flags are set, and what they are worth: 25 each, capped at 100. */
