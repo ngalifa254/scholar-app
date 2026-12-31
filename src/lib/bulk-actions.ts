@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getStaffFirestore } from "./staff-firestore";
 import { getStaffSession } from "./staff-auth";
-import { deniedMessage } from "./access";
+import { bulkDeleteRefusal, deniedMessage } from "./access";
 import { isApplicantStatus, isBulkScholarStatus } from "./statuses";
 import { deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { isPhotoObjectPath } from "./photo-variants";
@@ -163,6 +163,10 @@ export async function bulkUpdateScholarStatus(ids: string[], status: ScholarStat
 /**
  * Deletes records and the files they own. Superadmins only: the UI hides the
  * button, and this re-checks, because a server action is a public endpoint.
+ *
+ * Two permissions, not one. `records.bulk_delete` says this person may delete
+ * several rows at once; the collection's own delete says they may delete from
+ * it at all. `bulkDeleteRefusal` holds that pair and the reason for it.
  */
 async function bulkDelete(which: BulkCollection, ids: string[]): Promise<BulkResult> {
   const unique = uniqueIds(ids);
@@ -170,9 +174,8 @@ async function bulkDelete(which: BulkCollection, ids: string[]): Promise<BulkRes
 
   const session = await getStaffSession();
   if (!session) return { succeeded: 0, failed: unique.length, error: "Sign in required." };
-  if (!session.permissions.has("records.bulk_delete")) {
-    return { succeeded: 0, failed: unique.length, error: deniedMessage("records.bulk_delete") };
-  }
+  const refusal = bulkDeleteRefusal(session.permissions, which);
+  if (refusal) return { succeeded: 0, failed: unique.length, error: refusal };
 
   const db = await getStaffFirestore();
   const { collection, paths } = BULK_COLLECTIONS[which];

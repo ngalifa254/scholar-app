@@ -66,3 +66,54 @@ export const GUARDED_PERMISSIONS = Object.keys(MESSAGES) as Permission[];
 export function deniedMessage(permission: Permission): string {
   return MESSAGES[permission] ?? "You do not have permission to do that.";
 }
+
+/**
+ * The single-record delete each bulk delete also is.
+ *
+ * A bulk delete is not a different kind of action from deleting one record; it
+ * is the same deletion, repeated. So it asks for both permissions: the one
+ * that says this person may delete in bulk, and the one that says they may
+ * delete from this collection at all. The catalogue has said so since the
+ * website adopted `records.bulk_delete` -- "required in addition to the
+ * per-collection delete permission" -- and the code used to ask only the first
+ * half of it.
+ *
+ * No built-in role can tell the difference today, because the three
+ * per-collection deletes and `records.bulk_delete` are all superadmin-only, so
+ * anyone who clears the first check clears the second. The gap it closes is a
+ * custom role: `resolveStaffAccess` reads any role id that is not built in
+ * from `roles/{roleId}`, and a document written there may name
+ * `records.bulk_delete` on its own. That role would have been able to empty a
+ * collection it was never given a delete on, one selection at a time.
+ */
+export const BULK_DELETE_PERMISSIONS = {
+  applicants: "applicants.delete",
+  scholars: "scholars.delete",
+  past_beneficiaries: "beneficiaries.delete",
+} as const satisfies Record<string, Permission>;
+
+/** The collections a bulk delete may empty, named as Firestore names them. */
+export type BulkDeleteCollection = keyof typeof BULK_DELETE_PERMISSIONS;
+
+/**
+ * Whether a caller may bulk-delete from one collection: `null` to go ahead, or
+ * the sentence to refuse them with.
+ *
+ * Pure and exported so the decision can be tested with a real resolved
+ * permission set rather than by reading the action's source. The action is the
+ * only caller; it is still the action that refuses.
+ *
+ * `records.bulk_delete` is asked first, because it is the one a role is most
+ * likely to be missing and its wording is the more useful of the two.
+ */
+export function bulkDeleteRefusal(
+  permissions: ReadonlySet<Permission>,
+  which: BulkDeleteCollection
+): string | null {
+  if (!permissions.has("records.bulk_delete")) return deniedMessage("records.bulk_delete");
+
+  const perCollection = BULK_DELETE_PERMISSIONS[which];
+  if (!permissions.has(perCollection)) return deniedMessage(perCollection);
+
+  return null;
+}

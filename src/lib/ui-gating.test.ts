@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { isPermission, resolvePermissions, type Permission } from "./permissions";
+import { BULK_DELETE_PERMISSIONS, type BulkDeleteCollection } from "./access";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(root + path, "utf8");
@@ -133,6 +134,24 @@ function permissionsRequiredBy(source: string, name: string): Permission[] {
     ...text.matchAll(/requirePermission\("([^"]+)"\)/g),
     ...text.matchAll(/permissions\.has\("([^"]+)"\)/g),
   ].map((match) => match[1] as Permission);
+
+  /*
+   * A bulk delete names no permission inline, because it needs two and which
+   * second one it needs depends on the collection: `records.bulk_delete`
+   * plus that collection's own delete, decided by `bulkDeleteRefusal` in
+   * access.ts. Resolve the pair the way the action does -- the collection is
+   * the first argument of the wrapper's own `bulkDelete("applicants", ids)`
+   * -- so the walks below see a bulk delete as the two permissions it really
+   * is rather than as an unguarded endpoint.
+   */
+  if (text.includes("bulkDeleteRefusal(")) {
+    named.push("records.bulk_delete");
+    const which = /bulkDelete\("(\w+)"/.exec(text)?.[1];
+    if (which && which in BULK_DELETE_PERMISSIONS) {
+      named.push(BULK_DELETE_PERMISSIONS[which as BulkDeleteCollection]);
+    }
+  }
+
   return [...new Set(named)];
 }
 
@@ -191,6 +210,14 @@ test("every permission the UI gates on is in the catalogue", () => {
   }
 });
 
+function bulkDeleteGuardSource() {
+  const access = read("src/lib/access.ts");
+  const start = access.indexOf("export const BULK_DELETE_PERMISSIONS");
+  assert.notEqual(start, -1, "access.ts no longer names the bulk-delete pair");
+  // Spelled as the walk expects to find a check.
+  return access.slice(start).replace(/"([\w.]+)",/g, 'permissions.has("$1")');
+}
+
 test("every permission the UI gates on is checked on the server", () => {
   // The whole point of the gate is to not offer what the server would refuse,
   // so a gate on a permission nothing enforces is decoration -- and worse,
@@ -198,6 +225,15 @@ test("every permission the UI gates on is checked on the server", () => {
   const serverGuards =
     read("src/lib/actions.ts") +
     read("src/lib/bulk-actions.ts") +
+    /*
+     * The two permissions a bulk delete checks are named in access.ts, in
+     * the table `bulkDeleteRefusal` reads, so a control gated on
+     * `records.bulk_delete` would read as unenforced without this. Only the
+     * deciding half of that file counts; the rest is the refusal wording,
+     * which names every guarded permission and so would vouch for all of
+     * them.
+     */
+    bulkDeleteGuardSource() +
     // A page's own guard counts: it runs on the server and redirects.
     UI_FILES.filter((path) => path.endsWith("/page.tsx")).map(read).join("");
 
