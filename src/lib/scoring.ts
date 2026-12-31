@@ -1,5 +1,5 @@
-import { hasKjseaGrades, kjseaAcademicScore } from "./kjsea";
-import type { Applicant } from "@/types";
+import { academicBandForScore, hasKjseaGrades, kjseaAcademicScore } from "./kjsea";
+import type { AcademicMerit, Applicant } from "@/types";
 
 export const CHILD_STATUS_LABELS: Record<string, string> = {
   double_orphan: "Double Orphan",
@@ -95,6 +95,21 @@ export function academicScore(applicant: Pick<ScoringInput, "academicMerit" | "k
   const fromGrades = kjseaAcademicScore(applicant.kjseaGrades);
   if (fromGrades !== null) return fromGrades;
   return ACADEMIC_SCORES[applicant.academicMerit] ?? 0;
+}
+
+/**
+ * The achievement band academic merit falls in, for an applicant of either
+ * kind.
+ *
+ * Derived from the same score the ranking uses, so the band a list filters on
+ * can never disagree with the number the list sorts by. An applicant with no
+ * grades bands from their CBC level's score, which puts each of the four
+ * levels back in its own band.
+ */
+export function academicBand(
+  applicant: Pick<ScoringInput, "academicMerit" | "kjseaGrades">
+): AcademicMerit {
+  return academicBandForScore(academicScore(applicant));
 }
 
 /** Whether academic merit came from KJSEA points rather than the CBC level. */

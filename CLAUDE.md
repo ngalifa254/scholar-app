@@ -370,6 +370,22 @@ Each of four criteria is scored 0–100, then combined into a single
   flags are chronically ill family member, distance to school, heavy household
   chores, and no clean water.
 
+Academic merit is **banded** for the Applicants list's filter, by the 0–100
+score rather than by raw points, so one set of thresholds covers both kinds of
+applicant: `ee` at 75+, `me` at 50+, `ae` at 25+, `be` below. 75 of 100 is 54
+of 72 points, and the four CBC levels score 100, 70, 45 and 20, so each lands
+in its own band and a record that was never graded keeps the band its level
+always meant. `KJSEA_BANDS` and `academicBandForScore` are in `kjsea.ts`;
+`academicBand` in `scoring.ts` resolves an applicant of either kind.
+
+The Applicants list's **Academic** column shows `54/72` for a graded applicant
+and the CBC level for the rest, and sorts on the same 0–100 score the ranking
+uses — not on the stored level, which for a graded applicant is a leftover, and
+not on raw points, which are out of a different maximum when a result sheet is
+part-entered. Which rows the list shows and in what order lives in
+`src/lib/applicant-list.ts`, pure and tested against real applicants, because
+Export writes exactly the rows the filters leave on screen.
+
 Default weights are **40 / 30 / 20 / 10** (family situation / academic / character /
 hardship). They are stored in the `settings` document and are adjustable on the
 Scoring tab of the **Programme & scoring** sheet on the Applicants page, where
@@ -400,7 +416,7 @@ pnpm dev                 # development server
 pnpm build               # production build (what App Hosting runs)
 pnpm lint                # eslint
 pnpm test                # node:test unit tests (permissions, guards, UI gating,
-                         # KJSEA scoring, delete flows)
+                         # KJSEA scoring, the list, delete flows)
 npx tsc --noEmit         # type check
 pnpm desktop             # run the Electron shell
 pnpm desktop:win         # build the Windows installer

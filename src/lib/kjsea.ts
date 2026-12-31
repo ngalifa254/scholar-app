@@ -13,7 +13,7 @@
  * from it, so no existing score moves until someone types grades in.
  */
 
-import type { KjseaGrades, KjseaLevel } from "@/types";
+import type { AcademicMerit, KjseaGrades, KjseaLevel } from "@/types";
 
 /** The most points one learning area can be worth: EE1. */
 export const KJSEA_POINTS_PER_SUBJECT = 8;
@@ -159,4 +159,50 @@ export function kjseaAcademicScore(grades: KjseaGrades | undefined): number | nu
 /** Whether these grades are what academic merit should be scored from. */
 export function hasKjseaGrades(grades: KjseaGrades | undefined): boolean {
   return kjseaGradedCount(grades) > 0;
+}
+
+/**
+ * The four achievement bands, which is how a result is talked about when a
+ * single level per learning area is too much detail — a filter, say.
+ *
+ * Banding is by the 0–100 academic score rather than by raw points, so that
+ * one set of thresholds covers both kinds of applicant: the KJSEA score for
+ * anyone with grades, and the old CBC level's score for anyone without. They
+ * are not two scales being forced together. 75 of 100 is 54 of 72 points, and
+ * the four CBC levels score 100, 70, 45 and 20 — so each one lands in its own
+ * band, and a record that has never been graded keeps the band its level
+ * always meant.
+ *
+ * The ids are the `AcademicMerit` values on purpose: the filter's value is the
+ * same thing whichever kind of applicant it matches.
+ */
+export const KJSEA_BANDS: readonly {
+  readonly id: AcademicMerit;
+  readonly label: string;
+  /** The lowest 0–100 academic score in the band. */
+  readonly minScore: number;
+  /** The lowest KJSEA points in the band for a fully graded result sheet. */
+  readonly minPointsOfNine: number;
+}[] = [
+  { id: "ee", label: "Exceeds Expectation", minScore: 75, minPointsOfNine: 54 },
+  { id: "me", label: "Meets Expectation", minScore: 50, minPointsOfNine: 36 },
+  { id: "ae", label: "Approaches Expectation", minScore: 25, minPointsOfNine: 18 },
+  { id: "be", label: "Below Expectation", minScore: 0, minPointsOfNine: 0 },
+];
+
+/**
+ * The band a 0–100 academic score falls in.
+ *
+ * Takes the score rather than the applicant so that it cannot disagree with
+ * the score the ranking uses: the caller passes what `academicScore` returned.
+ */
+export function academicBandForScore(score: number): AcademicMerit {
+  return (KJSEA_BANDS.find((band) => score >= band.minScore) ?? KJSEA_BANDS[KJSEA_BANDS.length - 1])
+    .id;
+}
+
+/** "54/72", the way a graded result sheet is shown in a list. */
+export function kjseaPointsLabel(grades: KjseaGrades | undefined): string | null {
+  if (!hasKjseaGrades(grades)) return null;
+  return `${kjseaTotalPoints(grades)}/${KJSEA_MAX_POINTS}`;
 }

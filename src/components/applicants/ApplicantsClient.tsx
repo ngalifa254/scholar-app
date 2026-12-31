@@ -67,9 +67,26 @@ import {
 } from "@/lib/utils";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import { ACADEMIC_LABELS, CHILD_STATUS_LABELS } from "@/lib/scoring";
+import { KJSEA_BANDS, kjseaPointsLabel } from "@/lib/kjsea";
+import { visibleApplicants, type SortKey } from "@/lib/applicant-list";
 import type { Applicant, ApplicantStatus, AcademicMerit, AppSettings } from "@/types";
 
-type SortKey = "firstName" | "institution" | "totalScore" | "appliedDate" | "status";
+/**
+ * The arrow on a sortable column heading.
+ *
+ * Declared here rather than inside the list, which would make it a new
+ * component on every render -- and the lint rule that says so had five
+ * findings in this file before the Academic column added a sixth.
+ */
+function SortIcon({ col, sort }: { col: SortKey; sort: { key: SortKey; dir: "asc" | "desc" } }) {
+  if (sort.key !== col)
+    return <ChevronUp className="w-3 h-3 text-muted-foreground/40 ml-1 inline" />;
+  return sort.dir === "asc" ? (
+    <ChevronUp className="w-3 h-3 text-primary ml-1 inline" />
+  ) : (
+    <ChevronDown className="w-3 h-3 text-primary ml-1 inline" />
+  );
+}
 
 const BULK_STATUSES: Array<{ value: ApplicantStatus; label: string }> = [
   { value: "pending", label: "Pending" },
@@ -132,35 +149,17 @@ export default function ApplicantsClient({
   const [exportingView, setExportingView] = useState(false);
   const { toasts, pushToast, dismissToast } = useToasts();
 
-  const filtered = useMemo(() => {
-    let list = [...applicants];
-
-    if (search) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (a) =>
-          `${a.firstName} ${a.lastName}`.toLowerCase().includes(q) ||
-          a.institution.toLowerCase().includes(q) ||
-          a.program.toLowerCase().includes(q) ||
-          a.email.toLowerCase().includes(q) ||
-          a.location.toLowerCase().includes(q)
-      );
-    }
-    if (statusFilter !== "all") list = list.filter((a) => a.status === statusFilter);
-    if (academicFilter !== "all") list = list.filter((a) => a.academicMerit === academicFilter);
-
-    list.sort((a, b) => {
-      const av = a[sort.key];
-      const bv = b[sort.key];
-      if (typeof av === "number" && typeof bv === "number")
-        return sort.dir === "asc" ? av - bv : bv - av;
-      return sort.dir === "asc"
-        ? String(av).localeCompare(String(bv))
-        : String(bv).localeCompare(String(av));
-    });
-
-    return list;
-  }, [applicants, search, statusFilter, academicFilter, sort]);
+  // Filtering and ordering live in src/lib/applicant-list.ts, where they are
+  // tested against real applicants. Export writes exactly these rows.
+  const filtered = useMemo(
+    () =>
+      visibleApplicants(
+        applicants,
+        { search, status: statusFilter, academic: academicFilter },
+        sort
+      ),
+    [applicants, search, statusFilter, academicFilter, sort]
+  );
 
   const selection = useRowSelection(filtered);
 
@@ -250,16 +249,6 @@ export default function ApplicantsClient({
   function toggleSort(key: SortKey) {
     setSort((prev) =>
       prev.key === key ? { key, dir: prev.dir === "asc" ? "desc" : "asc" } : { key, dir: "desc" }
-    );
-  }
-
-  function SortIcon({ col }: { col: SortKey }) {
-    if (sort.key !== col)
-      return <ChevronUp className="w-3 h-3 text-muted-foreground/40 ml-1 inline" />;
-    return sort.dir === "asc" ? (
-      <ChevronUp className="w-3 h-3 text-primary ml-1 inline" />
-    ) : (
-      <ChevronDown className="w-3 h-3 text-primary ml-1 inline" />
     );
   }
 
@@ -383,16 +372,25 @@ export default function ApplicantsClient({
             <SelectItem value="rejected">Rejected</SelectItem>
           </SelectContent>
         </Select>
+        {/*
+          * One filter for both kinds of applicant: a graded one is banded from
+          * their KJSEA points, an ungraded one from their CBC level, and the
+          * same four values mean the same thing either way.
+          */}
         <Select value={academicFilter} onValueChange={(v) => setAcademicFilter(v as AcademicMerit | "all")}>
-          <SelectTrigger aria-label="Filter by CBC level" className="w-[200px]">
-            <SelectValue placeholder="CBC level" />
+          <SelectTrigger aria-label="Filter by academic band" className="w-[230px]">
+            <SelectValue placeholder="Academic" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All CBC levels</SelectItem>
-            <SelectItem value="ee">Exceeds Expectation</SelectItem>
-            <SelectItem value="me">Meets Expectation</SelectItem>
-            <SelectItem value="ae">Approaches Expectation</SelectItem>
-            <SelectItem value="be">Below Expectation</SelectItem>
+            <SelectItem value="all">All academic levels</SelectItem>
+            {KJSEA_BANDS.map((band) => (
+              <SelectItem key={band.id} value={band.id}>
+                {band.label}
+                {band.minPointsOfNine > 0 && (
+                  <span className="text-muted-foreground"> · {band.minPointsOfNine}+ pts</span>
+                )}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </ListToolbar>
@@ -426,7 +424,7 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("firstName")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Applicant <SortIcon col="firstName" />
+                  Applicant <SortIcon col="firstName" sort={sort} />
                 </button>
               </TableHead>
               <TableHead
@@ -438,11 +436,22 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("institution")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  School <SortIcon col="institution" />
+                  School <SortIcon col="institution" sort={sort} />
                 </button>
               </TableHead>
               <TableHead className="hidden lg:table-cell">Family situation</TableHead>
-              <TableHead className="hidden lg:table-cell">CBC level</TableHead>
+              <TableHead
+                className="hidden lg:table-cell"
+                aria-sort={sort.key === "academic" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("academic")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Academic <SortIcon col="academic" sort={sort} />
+                </button>
+              </TableHead>
               <TableHead
                 aria-sort={sort.key === "totalScore" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
@@ -451,7 +460,7 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("totalScore")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Score <SortIcon col="totalScore" />
+                  Score <SortIcon col="totalScore" sort={sort} />
                 </button>
               </TableHead>
               <TableHead>Status</TableHead>
@@ -464,7 +473,7 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("appliedDate")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Applied <SortIcon col="appliedDate" />
+                  Applied <SortIcon col="appliedDate" sort={sort} />
                 </button>
               </TableHead>
               <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
@@ -548,10 +557,19 @@ export default function ApplicantsClient({
                         {CHILD_STATUS_LABELS[app.childStatus] ?? app.childStatus}
                       </span>
                     </TableCell>
+                    {/*
+                      * KJSEA points when the result sheet has been entered,
+                      * and the CBC level when it has not -- the same choice
+                      * the score itself makes.
+                      */}
                     <TableCell className="hidden lg:table-cell">
-                      <span className="text-sm">
-                        {app.academicMerit?.toUpperCase() ?? "—"}
-                      </span>
+                      {kjseaPointsLabel(app.kjseaGrades) ? (
+                        <span className="text-sm font-medium tabular-nums">
+                          {kjseaPointsLabel(app.kjseaGrades)}
+                        </span>
+                      ) : (
+                        <span className="text-sm">{app.academicMerit?.toUpperCase() ?? "—"}</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <span className={`text-sm font-bold ${getScoreColor(app.totalScore)}`}>
@@ -708,7 +726,8 @@ export default function ApplicantsClient({
                 <div><p className="text-xs text-muted-foreground">Year of study</p><p className="mt-1 font-medium">{detailTarget.yearOfStudy}</p></div>
                 <div><p className="text-xs text-muted-foreground">Applied</p><p className="mt-1 font-medium">{formatDate(detailTarget.appliedDate)}</p></div>
                 <div><p className="text-xs text-muted-foreground">Family situation</p><p className="mt-1 font-medium">{CHILD_STATUS_LABELS[detailTarget.childStatus] ?? detailTarget.childStatus}</p></div>
-                <div><p className="text-xs text-muted-foreground">Academic merit</p><p className="mt-1 font-medium">{ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}</p></div>
+                {/* The points when they exist, so the sheet agrees with the row. */}
+                <div><p className="text-xs text-muted-foreground">Academic merit</p><p className="mt-1 font-medium">{kjseaPointsLabel(detailTarget.kjseaGrades) ? `KJSEA ${kjseaPointsLabel(detailTarget.kjseaGrades)} points` : ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}</p></div>
                 <div><p className="text-xs text-muted-foreground">Guardian</p><p className="mt-1 font-medium">{detailTarget.guardianName || "—"}</p></div>
                 <div><p className="text-xs text-muted-foreground">Guardian contact</p><p className="mt-1 font-medium">{detailTarget.guardianContact || "—"}</p></div>
               </div>
