@@ -1,6 +1,14 @@
 import { academicBandForScore, isKjseaComplete, kjseaAcademicScore } from "./kjsea";
 import type { AcademicMerit, Applicant } from "@/types";
 
+/**
+ * What the screens call an applicant with neither source of academic merit.
+ *
+ * One constant so the list, the quick-look sheet and the profile cannot drift
+ * into three different wordings for the same state.
+ */
+export const ACADEMIC_INCOMPLETE_LABEL = "Academic results incomplete";
+
 export const CHILD_STATUS_LABELS: Record<string, string> = {
   double_orphan: "Double Orphan",
   single_orphan: "Single Orphan",
@@ -86,15 +94,38 @@ export const DEFAULT_WEIGHTS: ScoreWeights = {
 /**
  * Academic merit, 0–100.
  *
- * KJSEA points when any learning area is graded, and the old EE/ME/AE/BE level
- * when none is. The fallback is the whole point: a record entered before KJSEA
- * grades existed keeps the score it already had, and only moves once somebody
- * types grades in.
+ * Three cases, in order:
+ *
+ * 1. All nine learning areas graded -- the KJSEA points.
+ * 2. Otherwise a stored CBC level, if the record has one. **Read-only now**:
+ *    nothing in the app sets this field any more, but a record entered before
+ *    KJSEA grades existed keeps the score it always had, and only moves once
+ *    somebody enters the ninth grade.
+ * 3. Otherwise **0**, and `isAcademicIncomplete` says so. A new applicant
+ *    starts here and stays here until their result sheet is finished. Zero is
+ *    the honest number: it is not that they did badly, it is that nothing has
+ *    been recorded, and the screens say which of the two it is rather than
+ *    leaving the score to imply it.
  */
 export function academicScore(applicant: Pick<ScoringInput, "academicMerit" | "kjseaGrades">): number {
   const fromGrades = kjseaAcademicScore(applicant.kjseaGrades);
   if (fromGrades !== null) return fromGrades;
   return ACADEMIC_SCORES[applicant.academicMerit] ?? 0;
+}
+
+/**
+ * Whether there is nothing to score academic merit from: fewer than nine
+ * learning areas graded, and no CBC level on the record either.
+ *
+ * The one place that question is asked. `academicScore` returns 0 for these
+ * applicants, and 0 is also a legitimate answer for nobody -- so the screens
+ * ask this rather than testing the score against zero.
+ */
+export function isAcademicIncomplete(
+  applicant: Pick<ScoringInput, "academicMerit" | "kjseaGrades">
+): boolean {
+  if (isKjseaComplete(applicant.kjseaGrades)) return false;
+  return !(applicant.academicMerit in ACADEMIC_SCORES);
 }
 
 /**

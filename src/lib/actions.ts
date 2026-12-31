@@ -11,7 +11,7 @@ import { computeScore } from "./scoring";
 import { parseKjseaGrades } from "./kjsea";
 import { CLEAR_APPLICANTS_CONFIRMATION } from "./confirmations";
 import { isPhotoObjectPath } from "./photo-variants";
-import type { ApplicantStatus, AppSettings, ChildStatus, AcademicMerit, CharacterLeadership, ScholarStatus, BeneficiaryStatus, FormDocumentFolder } from "@/types";
+import type { ApplicantStatus, AppSettings, ChildStatus, StoredAcademicMerit, CharacterLeadership, ScholarStatus, BeneficiaryStatus, FormDocumentFolder } from "@/types";
 
 /**
  * Stores a profile photo and the 128px and 600px thumbnails the lists and
@@ -40,7 +40,7 @@ function readJsonField(value: FormDataEntryValue | null): unknown {
 
 function parseApplicantFormData(fd: FormData) {
   const childStatus = String(fd.get("childStatus") ?? "") as ChildStatus;
-  const academicMerit = String(fd.get("academicMerit") ?? "") as AcademicMerit;
+  const academicMerit = String(fd.get("academicMerit") ?? "") as StoredAcademicMerit;
   // A form that sends no grades field at all leaves the stored map alone; one
   // that sends "{}" has really cleared it. The difference matters on an
   // update, where writing `{}` over somebody's grades would lose them.
@@ -411,6 +411,19 @@ export async function addSelectedApplicantToScholars(
       grade8_report_url: applicant.grade8_report_url ?? null,
       recommendation_url: applicant.recommendation_url ?? null,
       other_docs: Array.isArray(applicant.other_docs) ? applicant.other_docs : [],
+      /*
+       * The academic record travels with the learner.
+       *
+       * It used not to: promotion copied the name, the school, the guardian
+       * and the documents, and left the KJSEA grades and the score behind on
+       * the applicant record -- which is deleted the first time somebody
+       * clears applicants. A scholar's result sheet is the reason they were
+       * chosen, and it should still be readable on their page years later.
+       * Nothing here edits it; the scholar forms do not touch these fields.
+       */
+      kjsea_grades: applicant.kjsea_grades ?? {},
+      academic_merit: applicant.academic_merit ?? "",
+      total_score: Number(applicant.total_score) || 0,
       created_at: new Date().toISOString(),
     });
   }
@@ -545,6 +558,12 @@ export async function updateScholarProgramStatus(
         term2_report_url: scholar.term2_report_url ?? null,
         term3_report_url: scholar.term3_report_url ?? null,
         activity_log: Array.isArray(scholar.activity_log) ? scholar.activity_log : [],
+        // Carried on, for the same reason it was carried onto the scholar:
+        // archiving deletes the scholar record, so anything not copied here
+        // is gone.
+        kjsea_grades: scholar.kjsea_grades ?? {},
+        academic_merit: scholar.academic_merit ?? "",
+        total_score: Number(scholar.total_score) || 0,
       });
     }
     await ref.delete();
@@ -924,7 +943,7 @@ export async function recomputeAllScores(): Promise<{ updated: number; error?: s
   type Row = {
     id: string;
     child_status: ChildStatus;
-    academic_merit: AcademicMerit;
+    academic_merit: StoredAcademicMerit;
     kjsea_grades?: Record<string, unknown> | null;
     character_leadership: CharacterLeadership;
     hardship_chronically_ill: boolean;

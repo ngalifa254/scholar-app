@@ -20,12 +20,12 @@ import { Separator } from "@/components/ui/separator";
 import { createApplicant } from "@/lib/actions";
 import {
   computeScore,
+  ACADEMIC_INCOMPLETE_LABEL,
   CHILD_STATUS_LABELS,
-  ACADEMIC_LABELS,
   CHARACTER_LABELS,
 } from "@/lib/scoring";
 import { getScoreColor } from "@/lib/utils";
-import type { ChildStatus, AcademicMerit, CharacterLeadership } from "@/types";
+import type { ChildStatus, StoredAcademicMerit, CharacterLeadership } from "@/types";
 
 const STEPS = [
   { id: 1, label: "Personal", desc: "Basic information" },
@@ -105,10 +105,10 @@ export default function NewApplicantWizard() {
   }
 
   const previewScore =
-    form.childStatus && form.academicMerit && form.characterLeadership
+    form.childStatus && form.characterLeadership
       ? computeScore({
           childStatus: form.childStatus as ChildStatus,
-          academicMerit: form.academicMerit as AcademicMerit,
+          academicMerit: form.academicMerit as StoredAcademicMerit,
           characterLeadership: form.characterLeadership as CharacterLeadership,
           hardshipChronicallyIll: form.hardshipChronicallyIll,
           hardshipDistanceToSchool: form.hardshipDistanceToSchool,
@@ -274,19 +274,18 @@ export default function NewApplicantWizard() {
       {step === 3 && (
         <FormSection title="Academic assessment" description="CBC performance levels and hardship indicators. KJSEA results are entered on the applicant's edit page once the record exists.">
           <div className="space-y-3">
+              {/*
+                * No CBC level here. The field still exists on the record and
+                * still scores anyone who has one, but nothing sets it any
+                * more: a new applicant's academic merit comes from their
+                * KJSEA result sheet, entered on the edit page once the record
+                * exists, and scores 0 until all nine learning areas are in.
+                */}
+              <p className="text-sm text-muted-foreground">
+                {ACADEMIC_INCOMPLETE_LABEL} until all nine KJSEA learning areas are
+                entered on the applicant&rsquo;s page.
+              </p>
               <div className={FORM_GRID}>
-                <Field>
-                  <Label htmlFor="academic-merit-cbc">Academic merit (CBC) *</Label>
-                  <Select value={form.academicMerit} onValueChange={(v) => set("academicMerit", v)}>
-                    <SelectTrigger id="academic-merit-cbc"><SelectValue placeholder="CBC level" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ee">Exceeds Expectation (EE)</SelectItem>
-                      <SelectItem value="me">Meets Expectation (ME)</SelectItem>
-                      <SelectItem value="ae">Approaches Expectation (AE)</SelectItem>
-                      <SelectItem value="be">Below Expectation (BE)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
                 <Field>
                   <Label htmlFor="character-leadership">Character &amp; Leadership *</Label>
                   <Select value={form.characterLeadership} onValueChange={(v) => set("characterLeadership", v)}>
@@ -367,7 +366,7 @@ export default function NewApplicantWizard() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Academic merit</p>
-                  <p className="font-medium">{form.academicMerit ? ACADEMIC_LABELS[form.academicMerit] : "—"}</p>
+                  <p className="font-medium">{ACADEMIC_INCOMPLETE_LABEL}</p>
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">Character &amp; Leadership</p>

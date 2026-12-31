@@ -8,7 +8,7 @@
  * the answer to "which rows, in what order" is worth more than a render test.
  */
 
-import { academicBand, academicScore } from "./scoring";
+import { academicBand, academicScore, isAcademicIncomplete } from "./scoring";
 import type { AcademicMerit, Applicant, ApplicantStatus } from "@/types";
 
 /** The columns the list can be ordered by. */
@@ -25,10 +25,15 @@ export interface ApplicantFilters {
   /**
    * An achievement band, matched against `academicBand` rather than against
    * the stored CBC level: a graded applicant is banded from their KJSEA
-   * points, an ungraded one from the level, and "ee" means the same thing in
-   * both cases.
+   * points, one with only a level is banded from the level, and "ee" means
+   * the same thing in both cases.
+   *
+   * "incomplete" is not a band. An applicant with nothing to score academic
+   * merit from scores 0, and 0 bands as "be" -- which would quietly file every
+   * un-entered result sheet under Below Expectation, next to the children who
+   * really did score there. They answer to this filter and to no other.
    */
-  readonly academic: AcademicMerit | "all";
+  readonly academic: AcademicMerit | "all" | "incomplete";
 }
 
 /** The fields a search matches on. */
@@ -50,7 +55,11 @@ export function filterApplicants(
   return applicants.filter((applicant) => {
     if (filters.search && !matchesSearch(applicant, filters.search)) return false;
     if (filters.status !== "all" && applicant.status !== filters.status) return false;
-    if (filters.academic !== "all" && academicBand(applicant) !== filters.academic) return false;
+    if (filters.academic === "incomplete") return isAcademicIncomplete(applicant);
+    if (filters.academic !== "all") {
+      if (isAcademicIncomplete(applicant)) return false;
+      if (academicBand(applicant) !== filters.academic) return false;
+    }
     return true;
   });
 }

@@ -20,8 +20,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ACADEMIC_INCOMPLETE_LABEL,
+  ACADEMIC_LABELS,
+  isAcademicIncomplete,
+} from "@/lib/scoring";
 import { getScoreColor } from "@/lib/utils";
-import type { KjseaGrades, KjseaLevel } from "@/types";
+import type { KjseaGrades, KjseaLevel, StoredAcademicMerit } from "@/types";
 
 /**
  * Radix `Select` refuses an empty item value, so "not graded" travels as this
@@ -39,16 +45,32 @@ const BLANK = "none";
  * are on screen but they are not what the applicant is scored on, and only
  * saying so stops the number being read as the score.
  */
-function KjseaTotals({ grades }: { grades: KjseaGrades }) {
+function KjseaTotals({
+  grades,
+  academicMerit,
+}: {
+  grades: KjseaGrades;
+  academicMerit?: string;
+}) {
   const points = kjseaTotalPoints(grades);
   const graded = kjseaGradedCount(grades);
   const score = kjseaAcademicScore(grades);
+  /*
+   * An unfinished sheet falls back to the CBC level -- but only a record that
+   * has one. Since the level stopped being asked for, most will not, and
+   * telling someone their merit "is scored from the CBC level" when there is
+   * no level to score from would send them looking for a field that no longer
+   * exists. What is true then is that nothing scores it at all.
+   */
+  const incomplete = isAcademicIncomplete({ academicMerit: (academicMerit ?? "") as StoredAcademicMerit, kjseaGrades: grades });
+  const fallback = incomplete
+    ? `${ACADEMIC_INCOMPLETE_LABEL} until all ${KJSEA_SUBJECTS.length} are entered`
+    : KJSEA_PARTIAL_NOTE;
 
   if (!hasKjseaGrades(grades)) {
     return (
-      <p className="text-xs text-muted-foreground">
-        None of the {KJSEA_SUBJECTS.length} entered &mdash; academic merit is scored from the
-        CBC level.
+      <p className="text-sm text-muted-foreground">
+        None of the {KJSEA_SUBJECTS.length} entered &mdash; {fallback}.
       </p>
     );
   }
@@ -61,7 +83,7 @@ function KjseaTotals({ grades }: { grades: KjseaGrades }) {
         </span>
         <span className="text-muted-foreground">
           {" "}
-          &middot; {points} points so far &mdash; {KJSEA_PARTIAL_NOTE}
+          &middot; {points} points so far &mdash; {fallback}
         </span>
       </p>
     );
@@ -97,10 +119,14 @@ function KjseaTotals({ grades }: { grades: KjseaGrades }) {
 export function KjseaResultsEditor({
   grades,
   onChange,
+  academicMerit,
   disabled = false,
 }: {
   grades: KjseaGrades;
   onChange: (grades: KjseaGrades) => void;
+  /** The record's stored CBC level, so the totals line can say whether an
+   * unfinished sheet has anything to fall back on. */
+  academicMerit?: string;
   disabled?: boolean;
 }) {
   function setGrade(id: string, value: string) {
@@ -138,7 +164,7 @@ export function KjseaResultsEditor({
           </div>
         ))}
       </div>
-      <KjseaTotals grades={grades} />
+      <KjseaTotals grades={grades} academicMerit={academicMerit} />
     </div>
   );
 }
@@ -149,7 +175,13 @@ export function KjseaResultsEditor({
  * Three to a row here too, and this is where the levels keep their full names
  * -- the editor's dropdowns are too narrow for them, a profile is not.
  */
-export function KjseaResultsSummary({ grades }: { grades: KjseaGrades }) {
+export function KjseaResultsSummary({
+  grades,
+  academicMerit,
+}: {
+  grades: KjseaGrades;
+  academicMerit?: string;
+}) {
   if (!hasKjseaGrades(grades)) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -183,7 +215,58 @@ export function KjseaResultsSummary({ grades }: { grades: KjseaGrades }) {
           );
         })}
       </dl>
-      <KjseaTotals grades={grades} />
+      <KjseaTotals grades={grades} academicMerit={academicMerit} />
     </div>
+  );
+}
+
+/**
+ * The read-only card a scholar's and a past beneficiary's profile both carry.
+ *
+ * Their academic record is the applicant record's, copied at the moment they
+ * were promoted and never edited again: a result sheet belongs to the learner,
+ * not to the stage of the programme they happen to be at. So this is a
+ * reading, never a form, and it says where the numbers came from -- including
+ * when the answer is "nothing was carried across", which is what every record
+ * promoted before the copy existed will say.
+ */
+export function KjseaRecordCard({
+  grades,
+  academicMerit,
+  totalScore,
+  sourceLabel,
+}: {
+  grades: KjseaGrades | undefined;
+  academicMerit: string | undefined;
+  totalScore: number | undefined;
+  /** What the record was promoted from, e.g. "applicant record". */
+  sourceLabel: string;
+}) {
+  const has = hasKjseaGrades(grades ?? {});
+  const level = academicMerit ? ACADEMIC_LABELS[academicMerit] : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>KJSEA results</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Carried over from the {sourceLabel} and not edited here.
+          {typeof totalScore === "number" && totalScore > 0 && (
+            <> Final applicant score {totalScore.toFixed(1)}.</>
+          )}
+        </p>
+      </CardHeader>
+      <CardContent>
+        {has ? (
+          <KjseaResultsSummary grades={grades ?? {}} academicMerit={academicMerit} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {level
+              ? `No KJSEA result sheet was recorded. The ${sourceLabel} carried a CBC level of ${level}.`
+              : `No KJSEA results were carried across from the ${sourceLabel}.`}
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

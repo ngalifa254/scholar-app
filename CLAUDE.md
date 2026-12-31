@@ -270,6 +270,19 @@ requires a staff session.
   A bulk delete also removes each record's photos, their thumbnails and its
   documents, but keeps any file a surviving record still points at — an
   applicant and the scholar made from them share photo and document URLs.
+- **The academic record follows the learner.** Both promotions copy
+  `kjsea_grades`, `academic_merit` and `total_score` onto the new document:
+  applicant → scholar in `addSelectedApplicantToScholars`, and scholar → past
+  beneficiary in `updateScholarProgramStatus`. Both of them delete what they
+  copied from, sooner or later — archiving deletes the scholar outright, and
+  "Clear all applicants" takes the applicant — so a field a copy block forgets
+  is gone for good, and nothing on screen would say it had ever been there.
+  The three fields are additive and optional on `Scholar` and
+  `PastBeneficiary`, read back by `rowToScholar` and `rowToBeneficiary`, and
+  shown by the read-only `KjseaRecordCard` on both profiles. Neither
+  `parseScholarFormData` nor `parseBeneficiaryFormData` names them, and both
+  actions `update()` rather than `set()`, so an edit on either page cannot
+  touch them. `src/lib/academic-record.test.ts` holds all of that.
 - `/team` still checks `team.manage` on the server and redirects anyone else
   to the dashboard, even though it only holds a link: sending someone to a
   screen that would refuse them is worse than not offering it. The avatar menu
@@ -329,9 +342,10 @@ whose page the signed-in person could not open.
   Subject**: both fields are still stored, still read in and submitted back
   untouched by the form, and still read by the list, its search, the dashboard
   and the CSV export — only the profile stopped asking for them.
-- **Scholars** (`/scholars`) — list, detail, create, edit; documents and
-  programme actions.
-- **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit.
+- **Scholars** (`/scholars`) — list, detail, create, edit; documents,
+  programme actions, and a read-only **KJSEA results** card.
+- **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit,
+  and the same read-only **KJSEA results** card.
 - **Resources** (`/resources`) — document folders, form templates and managed
   files. Renamed from Forms; `/forms` redirects to it. Only the user-facing
   name and the code changed: the Firestore collections are still
@@ -365,8 +379,21 @@ Each of four criteria is scored 0–100, then combined into a single
 
 - **Family situation** — Double Orphan 100, Single Orphan 75, Child of Disabled
   Parent 60, Raised by Guardian 50, Both Parents Present 30.
-- **Academic merit** — from **KJSEA points** for a finished result sheet, and
-  from the older CBC level for every other applicant. KNEC grades each area on
+- **Academic merit** — from **KJSEA points** for a finished result sheet, from
+  the older CBC level for a record that still carries one, and **0** for an
+  applicant with neither. The CBC dropdown is gone from both applicant forms:
+  a level that could still be set would let a letter override a finished
+  result sheet, and KJSEA replaced it. The field is **read-only legacy** —
+  still stored, still submitted back untouched by the edit form, and still
+  what scores anyone whose sheet is unfinished — but nothing writes a new one,
+  so an applicant created from now on starts at 0 and stays there until the
+  ninth learning area is graded. `isAcademicIncomplete` in `scoring.ts` is the
+  one place "nothing to score this from" is decided, and
+  `ACADEMIC_INCOMPLETE_LABEL` ("Academic results incomplete") the one wording:
+  the Academic column reads `Incomplete · 3 of 9`, the quick-look sheet and the
+  profile say the phrase, and the Academic filter offers it as its own option
+  rather than as a band — 0 bands as `be`, and filing a blank result sheet
+  under Below Expectation would put it beside a child who really scored there. KNEC grades each area on
   eight levels: EE1 8, EE2 7, ME1 6, ME2 5, AE1 4, AE2 3, BE1 2, BE2 1 points.
   There are nine learning areas, so the maximum is 72. The 0–100 score is
   total ÷ 72 × 100, and **only when all nine carry a grade**. With one to
@@ -440,7 +467,8 @@ pnpm dev                 # development server
 pnpm build               # production build (what App Hosting runs)
 pnpm lint                # eslint
 pnpm test                # node:test unit tests (permissions, guards, UI gating,
-                         # KJSEA scoring, the list, delete flows)
+                         # KJSEA scoring, the list, delete flows,
+                         # the carried academic record)
 npx tsc --noEmit         # type check
 pnpm desktop             # run the Electron shell
 pnpm desktop:win         # build the Windows installer

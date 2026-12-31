@@ -9,7 +9,7 @@ import type {
   ScholarActivityEntry,
   ApplicantStatus,
   ChildStatus,
-  AcademicMerit,
+  StoredAcademicMerit,
   CharacterLeadership,
   Scholar,
   ScholarStatus,
@@ -67,7 +67,7 @@ type ApplicantRow = {
   location: string;
   age: number;
   child_status: ChildStatus;
-  academic_merit: AcademicMerit;
+  academic_merit: StoredAcademicMerit;
   /** The KJSEA grades map. Absent on every record entered before it existed. */
   kjsea_grades?: Record<string, unknown> | null;
   character_leadership: CharacterLeadership;
@@ -242,6 +242,9 @@ type ScholarRow = {
   term1_report_url?: string | null;
   term2_report_url?: string | null;
   term3_report_url?: string | null;
+  kjsea_grades?: Record<string, unknown> | null;
+  academic_merit?: StoredAcademicMerit | null;
+  total_score?: number | null;
 };
 
 function rowToScholar(row: ScholarRow): Scholar {
@@ -268,6 +271,9 @@ function rowToScholar(row: ScholarRow): Scholar {
     term1ReportUrl: row.term1_report_url ?? undefined,
     term2ReportUrl: row.term2_report_url ?? undefined,
     term3ReportUrl: row.term3_report_url ?? undefined,
+    kjseaGrades: parseKjseaGrades(row.kjsea_grades),
+    academicMerit: row.academic_merit ?? "",
+    totalScore: Number(row.total_score) || 0,
   };
 }
 
@@ -323,6 +329,9 @@ type PastBeneficiaryRow = {
   term2_report_url?: string | null;
   term3_report_url?: string | null;
   activity_log?: ScholarActivityEntry[] | null;
+  kjsea_grades?: Record<string, unknown> | null;
+  academic_merit?: StoredAcademicMerit | null;
+  total_score?: number | null;
 };
 
 function rowToBeneficiary(row: PastBeneficiaryRow): PastBeneficiary {
@@ -352,6 +361,9 @@ function rowToBeneficiary(row: PastBeneficiaryRow): PastBeneficiary {
     term2ReportUrl: row.term2_report_url ?? undefined,
     term3ReportUrl: row.term3_report_url ?? undefined,
     activityLog: row.activity_log ?? [],
+    kjseaGrades: parseKjseaGrades(row.kjsea_grades),
+    academicMerit: row.academic_merit ?? "",
+    totalScore: Number(row.total_score) || 0,
   };
 }
 

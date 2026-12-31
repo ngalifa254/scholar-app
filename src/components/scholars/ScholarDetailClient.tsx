@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
 import ScholarDocuments from "@/components/scholars/ScholarDocuments";
+import { KjseaRecordCard } from "@/components/applicants/KjseaResults";
 import ScholarManageMenu from "@/components/scholars/ScholarManageMenu";
 import { uploadScholarReportCard } from "@/lib/actions";
 import { withBasePath } from "@/lib/base-path";
@@ -96,6 +97,13 @@ export default function ScholarDetailClient({ scholar }: Props) {
           scholar.location,
           scholar.yearJoined > 0 ? `Joined ${scholar.yearJoined}` : "",
         ].filter(Boolean)}
+      />
+
+      <KjseaRecordCard
+        grades={scholar.kjseaGrades}
+        academicMerit={scholar.academicMerit}
+        totalScore={scholar.totalScore}
+        sourceLabel="applicant record"
       />
 
       {/* Info cards */}

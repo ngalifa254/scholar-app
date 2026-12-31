@@ -26,8 +26,10 @@ import {
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import {
   CHILD_STATUS_LABELS,
+  ACADEMIC_INCOMPLETE_LABEL,
   ACADEMIC_LABELS,
   CHARACTER_LABELS,
+  isAcademicIncomplete,
   scoreDimensions,
   scoredFromKjsea,
 } from "@/lib/scoring";
@@ -113,6 +115,7 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
   const dimensions = scoreDimensions(app);
   const fromKjsea = scoredFromKjsea(app);
   const partialProgress = kjseaProgressLabel(app.kjseaGrades);
+  const academicIncomplete = isAcademicIncomplete(app);
   const hardshipScore = dimensions.hardship;
 
   const breakdown = [
@@ -125,9 +128,13 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
       // alone does not say which one produced it.
       note: fromKjsea
         ? `from KJSEA, ${kjseaTotalPoints(app.kjseaGrades)} of ${KJSEA_MAX_POINTS} points`
-        : partialProgress
-          ? `from the CBC level — ${partialProgress} KJSEA areas entered, ${KJSEA_PARTIAL_NOTE}`
-          : "from the CBC level — no KJSEA results entered",
+        : academicIncomplete
+          ? `${ACADEMIC_INCOMPLETE_LABEL} — ${
+              partialProgress ? `only ${partialProgress} KJSEA areas entered` : "no KJSEA results"
+            }, and no CBC level on this record`
+          : partialProgress
+            ? `from the CBC level — ${partialProgress} KJSEA areas entered, ${KJSEA_PARTIAL_NOTE}`
+            : "from the CBC level — no KJSEA results entered",
     },
     { label: "Character & Leadership", weight: "20%", score: dimensions.character, note: "" },
     { label: "Hardship indicators", weight: "10%", score: hardshipScore, note: "" },
@@ -243,16 +250,17 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
 
           <TabsContent value="overview" className="mt-4 space-y-4">
             <Card>
+              {/*
+                * No subtitle repeating the progress: the totals line under
+                * the grid already gives it, and it is the one that knows
+                * whether there is a CBC level to fall back on. Two sentences
+                * about the same thing is how one of them goes stale.
+                */}
               <CardHeader>
                 <CardTitle>KJSEA results</CardTitle>
-                {partialProgress && (
-                  <p className="text-sm text-muted-foreground">
-                    {partialProgress} entered &mdash; {KJSEA_PARTIAL_NOTE}.
-                  </p>
-                )}
               </CardHeader>
               <CardContent>
-                <KjseaResultsSummary grades={app.kjseaGrades ?? {}} />
+                <KjseaResultsSummary grades={app.kjseaGrades ?? {}} academicMerit={app.academicMerit} />
               </CardContent>
             </Card>
 
@@ -264,15 +272,29 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">CBC level</span>
-                    <span className="font-semibold text-foreground">{app.academicMerit?.toUpperCase() ?? "—"}</span>
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">Academic merit</span>
+                    <span className="text-right font-semibold">
+                      {fromKjsea
+                        ? `KJSEA ${kjseaTotalPoints(app.kjseaGrades)}/${KJSEA_MAX_POINTS}`
+                        : academicIncomplete
+                          ? ACADEMIC_INCOMPLETE_LABEL
+                          : ACADEMIC_LABELS[app.academicMerit]}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Performance</span>
-                    <span className="font-semibold text-right">{ACADEMIC_LABELS[app.academicMerit] ?? "—"}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
+                  {/*
+                    * Only when there is one. The CBC level is no longer asked
+                    * for anywhere; it is shown here because it is still what
+                    * an older record is scored on, and leaving it off would
+                    * make that score unexplainable.
+                    */}
+                  {!fromKjsea && !academicIncomplete && (
+                    <div className="flex justify-between gap-4 text-sm">
+                      <span className="text-muted-foreground">CBC level (legacy)</span>
+                      <span className="font-semibold">{app.academicMerit.toUpperCase()}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-4 text-sm">
                     <span className="text-muted-foreground">Character</span>
                     <span className="font-semibold">{CHARACTER_LABELS[app.characterLeadership] ?? "—"}</span>
                   </div>

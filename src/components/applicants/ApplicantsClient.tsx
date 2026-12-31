@@ -66,7 +66,12 @@ import {
   isInteractive,
 } from "@/lib/utils";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
-import { ACADEMIC_LABELS, CHILD_STATUS_LABELS } from "@/lib/scoring";
+import {
+  ACADEMIC_INCOMPLETE_LABEL,
+  ACADEMIC_LABELS,
+  CHILD_STATUS_LABELS,
+  isAcademicIncomplete,
+} from "@/lib/scoring";
 import {
   KJSEA_BANDS,
   KJSEA_PARTIAL_NOTE,
@@ -134,7 +139,7 @@ export default function ApplicantsClient({
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ApplicantStatus | "all">(initialStatus);
-  const [academicFilter, setAcademicFilter] = useState<AcademicMerit | "all">("all");
+  const [academicFilter, setAcademicFilter] = useState<AcademicMerit | "all" | "incomplete">("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "totalScore",
     dir: "desc",
@@ -382,7 +387,10 @@ export default function ApplicantsClient({
           * their KJSEA points, an ungraded one from their CBC level, and the
           * same four values mean the same thing either way.
           */}
-        <Select value={academicFilter} onValueChange={(v) => setAcademicFilter(v as AcademicMerit | "all")}>
+        <Select
+          value={academicFilter}
+          onValueChange={(v) => setAcademicFilter(v as AcademicMerit | "all" | "incomplete")}
+        >
           <SelectTrigger aria-label="Filter by academic band" className="w-[230px]">
             <SelectValue placeholder="Academic" />
           </SelectTrigger>
@@ -396,6 +404,13 @@ export default function ApplicantsClient({
                 )}
               </SelectItem>
             ))}
+            {/*
+              * Its own option, not a band. These applicants score 0, and 0
+              * bands as "be" -- offering them under Below Expectation would
+              * put a blank result sheet beside a child who really scored
+              * there.
+              */}
+            <SelectItem value="incomplete">{ACADEMIC_INCOMPLETE_LABEL}</SelectItem>
           </SelectContent>
         </Select>
       </ListToolbar>
@@ -577,7 +592,11 @@ export default function ApplicantsClient({
                         </span>
                       ) : (
                         <span className="whitespace-nowrap text-sm">
-                          {app.academicMerit?.toUpperCase() ?? "—"}
+                          {isAcademicIncomplete(app) ? (
+                            <span className="text-muted-foreground">Incomplete</span>
+                          ) : (
+                            app.academicMerit.toUpperCase()
+                          )}
                           {kjseaProgressLabel(app.kjseaGrades) && (
                             <span className="text-muted-foreground">
                               {" "}&middot; {kjseaProgressLabel(app.kjseaGrades)}
@@ -747,7 +766,9 @@ export default function ApplicantsClient({
                   <p className="mt-1 font-medium">
                     {kjseaPointsLabel(detailTarget.kjseaGrades)
                       ? `KJSEA ${kjseaPointsLabel(detailTarget.kjseaGrades)} points`
-                      : ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}
+                      : isAcademicIncomplete(detailTarget)
+                        ? ACADEMIC_INCOMPLETE_LABEL
+                        : ACADEMIC_LABELS[detailTarget.academicMerit]}
                   </p>
                   {kjseaProgressLabel(detailTarget.kjseaGrades) && (
                     <p className="mt-0.5 text-xs text-muted-foreground">

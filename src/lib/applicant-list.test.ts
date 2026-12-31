@@ -17,7 +17,7 @@ import {
   visibleApplicants,
   type ApplicantFilters,
 } from "./applicant-list";
-import { academicBand, academicScore } from "./scoring";
+import { academicBand, academicScore, isAcademicIncomplete } from "./scoring";
 import {
   KJSEA_BANDS,
   KJSEA_SUBJECTS,
@@ -336,4 +336,77 @@ test("the list filters first and orders what is left", () => {
 
 test("an empty roster is empty rather than an error", () => {
   assert.deepEqual(visibleApplicants([], NO_FILTERS, { key: "academic", dir: "desc" }), []);
+});
+
+/*
+ * ── Applicants with nothing to score academic merit from ──────────────────
+ *
+ * The CBC dropdown is gone from both forms, so every applicant created from
+ * now on arrives with no level at all and an empty result sheet. They score 0
+ * on academic merit -- and 0 bands as "be", which is why they must not answer
+ * the Below Expectation filter: a blank result sheet is not a child who scored
+ * badly, and a list that files one under the other is worse than useless to
+ * the person choosing who gets a place.
+ */
+
+/** No CBC level, and `count` of the nine learning areas graded. */
+function unscored(id: string, count = 0): Applicant {
+  return applicant({
+    id,
+    academicMerit: "",
+    kjseaGrades: count ? graded("EE1", count) : {},
+  });
+}
+
+test("no level and an unfinished sheet is incomplete, and scores zero", () => {
+  for (const count of [0, 1, 5, 8]) {
+    const a = unscored(`none-${count}`, count);
+    assert.equal(isAcademicIncomplete(a), true, `${count} graded should be incomplete`);
+    assert.equal(academicScore(a), 0, `${count} graded should score 0`);
+  }
+});
+
+test("the ninth grade completes it, level or no level", () => {
+  const a = unscored("none-9", KJSEA_SUBJECTS.length);
+  assert.equal(isAcademicIncomplete(a), false);
+  assert.equal(academicScore(a), 100);
+});
+
+test("a stored CBC level still answers for an unfinished sheet", () => {
+  for (const count of [0, 8]) {
+    const a = applicant({
+      id: `legacy-${count}`,
+      academicMerit: "me",
+      kjseaGrades: count ? graded("EE1", count) : {},
+    });
+    assert.equal(isAcademicIncomplete(a), false, "a level is something to score on");
+    assert.equal(academicScore(a), 70, "scored from the level, not from the points");
+  }
+});
+
+test("an incomplete applicant is not filed under Below Expectation", () => {
+  const roster = [...ROSTER, unscored("nothing"), unscored("nothing-partial", 3)];
+
+  const be = filterApplicants(roster, { ...NO_FILTERS, academic: "be" }).map((a) => a.id);
+  assert.deepEqual(be, ["graded-be", "plain-be"]);
+  assert.equal(be.includes("nothing"), false);
+  assert.equal(be.includes("nothing-partial"), false);
+
+  for (const band of KJSEA_BANDS) {
+    const ids = filterApplicants(roster, { ...NO_FILTERS, academic: band.id }).map((a) => a.id);
+    assert.equal(ids.includes("nothing"), false, `${band.id} must not hold an unscored applicant`);
+  }
+});
+
+test("the Incomplete filter holds exactly those applicants", () => {
+  const roster = [...ROSTER, unscored("nothing"), unscored("nothing-partial", 3)];
+  const ids = filterApplicants(roster, { ...NO_FILTERS, academic: "incomplete" }).map((a) => a.id);
+  assert.deepEqual(ids, ["nothing", "nothing-partial"]);
+});
+
+test("they still sort, at the bottom, and are still exported", () => {
+  const roster = [...ROSTER, unscored("nothing")];
+  const byAcademic = visibleApplicants(roster, NO_FILTERS, { key: "academic", dir: "desc" });
+  assert.equal(byAcademic.length, roster.length, "no filter is on, so nobody is dropped");
+  assert.equal(byAcademic.at(-1)!.id, "nothing");
 });

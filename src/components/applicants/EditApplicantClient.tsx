@@ -21,6 +21,12 @@ import { Field, FIELD_WIDE, FORM_GRID, FormSection } from "@/components/ui/form-
 import { Separator } from "@/components/ui/separator";
 import { updateApplicant } from "@/lib/actions";
 import { KjseaResultsEditor } from "@/components/applicants/KjseaResults";
+import { KJSEA_MAX_POINTS, isKjseaComplete, kjseaTotalPoints } from "@/lib/kjsea";
+import {
+  ACADEMIC_INCOMPLETE_LABEL,
+  ACADEMIC_LABELS,
+  isAcademicIncomplete,
+} from "@/lib/scoring";
 import type { Applicant, ApplicantStatus, KjseaGrades } from "@/types";
 
 const STATUS_OPTIONS: Array<{ value: ApplicantStatus; label: string }> = [
@@ -171,6 +177,18 @@ export default function EditApplicantClient({ applicant: original }: Props) {
     event.preventDefault();
     if (window.confirm(LEAVE_WARNING)) router.push(`/applicants/${original.id}`);
   }
+
+  /*
+   * Where academic merit is coming from, in one phrase: the finished result
+   * sheet, the legacy CBC level, or nowhere at all. Read live off the form so
+   * that entering the ninth grade changes the sentence without a save.
+   */
+  const scoredApplicant = { academicMerit: form.academicMerit, kjseaGrades };
+  const academicSource = isKjseaComplete(kjseaGrades)
+    ? `from KJSEA — ${kjseaTotalPoints(kjseaGrades)} of ${KJSEA_MAX_POINTS} points`
+    : isAcademicIncomplete(scoredApplicant)
+      ? `${ACADEMIC_INCOMPLETE_LABEL} — scored 0 until all nine learning areas are entered`
+      : `from the stored CBC level, ${ACADEMIC_LABELS[form.academicMerit] ?? form.academicMerit}`;
 
   async function handleSave() {
     setSaving(true);
@@ -345,7 +363,11 @@ export default function EditApplicantClient({ applicant: original }: Props) {
               </Field>
             </div>
             <Separator />
-            <KjseaResultsEditor grades={kjseaGrades} onChange={setKjseaGrades} />
+            <KjseaResultsEditor
+              grades={kjseaGrades}
+              onChange={setKjseaGrades}
+              academicMerit={form.academicMerit}
+            />
           </div>
         </FormSection>
 
@@ -377,19 +399,19 @@ export default function EditApplicantClient({ applicant: original }: Props) {
 
         <FormSection title="Assessment" collapsible defaultOpen={initial.assessment}>
           <div className="space-y-3">
+            {/*
+              * Academic merit has no control here any more. KJSEA results
+              * replaced the CBC level, and a dropdown that still set it would
+              * let somebody override a finished result sheet with a letter.
+              * The stored level is kept, still submitted untouched, and still
+              * scores anyone whose sheet is not finished -- so it is shown,
+              * read-only, with where the score is actually coming from.
+              */}
+            <p className="text-sm text-muted-foreground">
+              Academic merit{" "}
+              <span className="font-medium text-foreground">{academicSource}</span>
+            </p>
             <div className={FORM_GRID}>
-              <Field>
-                <Label htmlFor="academic-merit-cbc">Academic merit (CBC)</Label>
-                <Select value={form.academicMerit} onValueChange={(v) => set("academicMerit", v)}>
-                  <SelectTrigger id="academic-merit-cbc"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ee">Exceeds Expectation (EE)</SelectItem>
-                    <SelectItem value="me">Meets Expectation (ME)</SelectItem>
-                    <SelectItem value="ae">Approaches Expectation (AE)</SelectItem>
-                    <SelectItem value="be">Below Expectation (BE)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
               <Field>
                 <Label htmlFor="character-leadership">Character &amp; Leadership</Label>
                 <Select value={form.characterLeadership} onValueChange={(v) => set("characterLeadership", v)}>
