@@ -85,11 +85,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-heading);
-  text-wrap: balance;
+/*
+ * In `@layer base`, not outside it. An unlayered rule outranks every layered
+ * one, so while this sat loose it beat Tailwind's own utilities: `text-wrap`
+ * is a shorthand that resets `text-wrap-mode`, which meant `truncate` on a
+ * heading quietly did nothing and the heading wrapped anyway.
+ */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

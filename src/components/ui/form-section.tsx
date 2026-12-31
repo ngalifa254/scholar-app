@@ -88,14 +88,26 @@ export function FormSection({
 }
 
 /**
- * The form grid: one column on a phone, two on a tablet, three from `lg`.
+ * The form grid: two columns up to `lg`, three from it.
  *
- * Every field in these forms sits in a cell of this, and a field too wide for
- * a third of the row says so with `lg:col-span-2` or `sm:col-span-2`. The gaps
- * are a notch tighter than the page's own rhythm because a grid of 40px
- * controls reads as a block, not as a list.
+ * Two on a phone, not one. That is the house rule -- see "Mobile behaviour" in
+ * docs/design-system.md -- and it is the right one: a first name and a last
+ * name beside each other cost one row instead of two and neither is cramped by
+ * it. A field that genuinely needs the width says so with `FIELD_WIDE` or a
+ * `col-span-2` of its own, rather than the grid giving up and stacking
+ * everything.
+ *
+ * The gaps are a notch tighter than the page's own rhythm because a grid of
+ * 40px controls reads as a block, not as a list.
  */
-export const FORM_GRID = "grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3";
+export const FORM_GRID = "grid grid-cols-2 gap-x-3 gap-y-2.5 lg:grid-cols-3";
+
+/**
+ * A field too long to sit in half a *phone's* width -- an email address, a
+ * list of family situations -- but happy in half a tablet's and a third of a
+ * desktop's. Only the phone gives it the whole row.
+ */
+export const FIELD_WIDE = "col-span-2 sm:col-span-1";
 
 /** A `Label` and its control. */
 export function Field({

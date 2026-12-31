@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Field, FORM_GRID, FormSection } from "@/components/ui/form-section";
+import { Field, FIELD_WIDE, FORM_GRID, FormSection } from "@/components/ui/form-section";
 import { Separator } from "@/components/ui/separator";
 import { updateApplicant } from "@/lib/actions";
 import { KjseaResultsEditor } from "@/components/applicants/KjseaResults";
@@ -207,16 +207,8 @@ export default function EditApplicantClient({ applicant: original }: Props) {
               </Link>
             </Button>
             <Separator orientation="vertical" className="h-4" />
-            {/*
-              * The name truncates on a span rather than on the h1 itself:
-              * `h1, h2, h3 { text-wrap: balance }` in globals.css is unlayered,
-              * so it outranks Tailwind's layered `truncate` and a heading given
-              * that class still wraps.
-              */}
-            <h1 className="min-w-0 text-xl font-bold lg:text-2xl">
-              <span className="block truncate">
-                Edit {original.firstName} {original.lastName}
-              </span>
+            <h1 className="min-w-0 truncate text-xl font-bold lg:text-2xl">
+              Edit {original.firstName} {original.lastName}
             </h1>
           </div>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -310,11 +302,11 @@ export default function EditApplicantClient({ applicant: original }: Props) {
                 <Label htmlFor="last-name">Last name</Label>
                 <Input id="last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />
               </Field>
-              <Field>
+              <Field className={FIELD_WIDE}>
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
               </Field>
-              <Field>
+              <Field className={FIELD_WIDE}>
                 <Label htmlFor="date-of-birth">Date of birth</Label>
                 <Input id="date-of-birth" type="date" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} />
               </Field>
@@ -336,7 +328,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
         >
           <div className="space-y-2.5">
             <div className={FORM_GRID}>
-              <Field className="lg:col-span-2">
+              <Field className="col-span-2 sm:col-span-1 lg:col-span-2">
                 <Label htmlFor="school">School</Label>
                 <Input id="school" value={form.institution} onChange={(e) => set("institution", e.target.value)} />
               </Field>
@@ -359,7 +351,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
 
         <FormSection title="Family" collapsible defaultOpen={initial.family}>
           <div className={FORM_GRID}>
-            <Field>
+            <Field className={FIELD_WIDE}>
               <Label htmlFor="child-status">Family situation</Label>
               <Select value={form.childStatus} onValueChange={(v) => set("childStatus", v)}>
                 <SelectTrigger id="child-status"><SelectValue /></SelectTrigger>

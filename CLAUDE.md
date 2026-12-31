@@ -310,8 +310,11 @@ whose page the signed-in person could not open.
   which holds what used to be the Settings page's first two tabs. The edit form
   is four sections — **Learner**, **School & KJSEA results**, **Family**,
   **Assessment** — on the `FORM_GRID` of
-  `src/components/ui/form-section.tsx`: one column on a phone, two on a tablet,
-  three from `lg`, inside `max-w-5xl`. Family and Assessment fold, opening
+  `src/components/ui/form-section.tsx`: two columns up to `lg` and three from
+  it, inside `max-w-5xl`, so short fields stay two-up on a phone the way the
+  rest of the app does. Only a field whose value will not fit in half a phone
+  row takes the whole one -- email, family situation, and date of birth, whose
+  picker button is clipped below about 157px. Family and Assessment fold, opening
   only when the record already holds something for them; folding one cannot
   lose an edit, because the values are the form's state and only the markup
   goes. Its header is **sticky** under the top bar and carries **Status**, the

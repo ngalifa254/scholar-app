@@ -122,7 +122,11 @@ request leaves the origin.
 | **Hanken Grotesk** variable 100–900 | `--font-hanken` | `font-sans` | Everything else |
 
 `h1, h2, h3` get `font-family: var(--font-heading)` and `text-wrap: balance`
-from the base layer in `globals.css` — so a heading rendered as `<h1>` is
+from `@layer base` in `globals.css` — **inside the layer**, which matters: an
+unlayered rule outranks every layered one, and while this sat loose it beat
+Tailwind's own utilities. `text-wrap` is a shorthand that resets
+`text-wrap-mode`, so `truncate` on a heading quietly did nothing and the
+heading wrapped anyway. Headings may be truncated now — so a heading rendered as `<h1>` is
 already Andika and you only add `font-heading` on a non-heading element (a big
 number, a scholar's name in the photo band).
 
@@ -370,13 +374,29 @@ markup goes away. Sections are separated by `space-y-4`, not the page's
 `FORM_GRID` is the field grid those forms lay out on:
 
 ```text
-grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3
+grid grid-cols-2 gap-x-3 gap-y-2.5 lg:grid-cols-3
 ```
 
-One column on a phone, two on a tablet, three from `lg`; a field too wide for a
-third of the row takes `lg:col-span-2`. Those forms are `max-w-5xl`, not
-`max-w-2xl`, because three columns need the room. The gaps are a notch tighter
-than the page's rhythm because a grid of 40px controls reads as a block.
+**Two columns on a phone**, not one — short fields stay two-up at every width,
+as the rest of the app does. Three from `lg`. Those forms are `max-w-5xl`, not
+`max-w-2xl`, because three columns need the room, and the gaps are a notch
+tighter than the page's rhythm because a grid of 40px controls reads as a
+block.
+
+Two escape hatches, and the reason each exists:
+
+| Class | Phone | Tablet | Desktop | For |
+| --- | --- | --- | --- | --- |
+| *(default)* | ½ | ½ | ⅓ | First name, Age, Grade, a KJSEA level |
+| `FIELD_WIDE` | full | ½ | ⅓ | Email, Family situation, Date of birth |
+| `col-span-2 sm:col-span-1 lg:col-span-2` | full | ½ | ⅔ | School |
+
+**Date of birth is `FIELD_WIDE` for a measured reason**: a `type="date"` input
+needs 157px to show `04/02/2010` and its picker button at 16px, and half a
+390px phone row is 131px — the button gets clipped and cannot be tapped. It
+pairs with Age from `sm` up, where there is room. Age pairs with Location on a
+phone instead. Guardian contact does still scroll its value at that width, as
+any narrow text input does; that is the input working, not breaking.
 
 Field recipe, repeated everywhere:
 
@@ -545,11 +565,10 @@ table, the third form column), `md` (first columns to drop, login's two panes),
 `sm` (grid 1→2, stacked→row, type bump, control text 16→14px), `xl` (date
 column, dashboard's two lists).
 
-Two kinds of form grid, and they differ on a phone. The hand-written
-`grid grid-cols-2 gap-4` pairs stay two-up at every width. `FORM_GRID`, which
-the two applicant forms use, goes to **one column** below `sm` — taller on a
-phone than a pair would be, and deliberate: it is the only way three columns on
-a desktop and 16px controls on a phone both fit.
+Both kinds of form grid keep short fields two-up on a phone: the hand-written
+`grid grid-cols-2 gap-4` pairs, and `FORM_GRID`, which starts at
+`grid-cols-2`. A field only takes the whole phone row when its value does not
+fit in half of one — see `FIELD_WIDE` under Forms.
 
 ---
 

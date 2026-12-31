@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Field, FORM_GRID, FormSection } from "@/components/ui/form-section";
+import { Field, FIELD_WIDE, FORM_GRID, FormSection } from "@/components/ui/form-section";
 import { Separator } from "@/components/ui/separator";
 import { createApplicant } from "@/lib/actions";
 import {
@@ -197,11 +197,11 @@ export default function NewApplicantWizard() {
                   <Label htmlFor="last-name">Last name *</Label>
                   <Input id="last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Kamau" />
                 </Field>
-                <Field>
+                <Field className={FIELD_WIDE}>
                   <Label htmlFor="email-address">Email address</Label>
                   <Input id="email-address" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="john@example.com" />
                 </Field>
-                <Field>
+                <Field className={FIELD_WIDE}>
                   <Label htmlFor="date-of-birth">Date of birth *</Label>
                   <Input id="date-of-birth" type="date" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} />
                 </Field>
@@ -217,7 +217,7 @@ export default function NewApplicantWizard() {
                   <Label htmlFor="location">Location</Label>
                   <Input id="location" value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="Nairobi" />
                 </Field>
-                <Field className="lg:col-span-2">
+                <Field className="col-span-2 sm:col-span-1 lg:col-span-2">
                   <Label htmlFor="school">School *</Label>
                   <Input id="school" value={form.institution} onChange={(e) => set("institution", e.target.value)} placeholder="Alliance High School" />
                 </Field>
@@ -245,7 +245,7 @@ export default function NewApplicantWizard() {
       {step === 2 && (
         <FormSection title="Family & Guardian" description="Family situation and guardian contact details.">
           <div className={FORM_GRID}>
-              <Field>
+              <Field className={FIELD_WIDE}>
                 <Label htmlFor="child-status">Family situation *</Label>
                 <Select value={form.childStatus} onValueChange={(v) => set("childStatus", v)}>
                   <SelectTrigger id="child-status"><SelectValue placeholder="Select family situation" /></SelectTrigger>
