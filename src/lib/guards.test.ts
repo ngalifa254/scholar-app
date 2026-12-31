@@ -236,6 +236,47 @@ test("the three new-record pages check the session on the server", () => {
   }
 });
 
+test("the files route checks documents.view, not just that somebody is signed in", () => {
+  /*
+   * Every byte this route serves is a child's record: a profile photo, a
+   * guardian's ID, a report card. It used to ask only "is this anybody at
+   * all", which is the question `getStaffFirestore` answers and not the one
+   * that matters -- two of the six built-in roles hold no record permission
+   * whatsoever, and the Documents tab being hidden from someone meant
+   * nothing while the URL still worked.
+   *
+   * It is an API route, not a server action, so `requirePermission` does not
+   * fit: the check is written out and returns a 403. These assert the shape
+   * of that, and that the session check still comes first.
+   */
+  const route = read("src/app/api/files/route.ts");
+  const session = route.indexOf("requireStaffApiSession()");
+  const permission = route.indexOf('permissions.has("documents.view")');
+  const storage = route.indexOf("openStaffObject(");
+
+  assert.notEqual(session, -1, "the files route no longer requires a session");
+  assert.notEqual(permission, -1, "the files route does not check documents.view");
+  assert.ok(session < permission, "the permission is checked before there is a session to check");
+  assert.ok(permission < storage, "the files route opens storage before checking the permission");
+  assert.ok(route.includes("403"), "a signed-in caller without the permission is not refused with 403");
+});
+
+test("documents.view is what the Documents tabs are gated on, so the route agrees with them", () => {
+  // The route and the tab have to ask the same question, or hiding the tab
+  // is theatre and showing it is a broken image.
+  for (const path of [
+    "src/components/applicants/ApplicantDetailClient.tsx",
+    "src/components/applicants/DocumentsTab.tsx",
+  ]) {
+    if (!existsSync(root + path)) continue;
+    const source = read(path);
+    if (!source.includes("documents.")) continue;
+    assert.ok(
+      source.includes('"documents.view"') || source.includes('"documents.upload"'),
+      `${path} shows documents but gates on neither documents permission`
+    );
+  }
+});
 test("every permission with wording of its own is enforced somewhere", () => {
   const enforced = actions + bulkActions + staffAuth;
   for (const permission of GUARDED_PERMISSIONS) {

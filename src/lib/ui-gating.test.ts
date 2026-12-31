@@ -460,7 +460,7 @@ test("a viewer is offered no control anywhere in the UI", () => {
   assert.ok(openable.length >= 4, "a viewer cannot open the lists it is supposed to read");
 });
 
-test("a scholarship officer runs the programme but destroys nothing", () => {
+test("a scholarship officer runs the programme but destroys no record", () => {
   const allowed = new Set(actionsAllowedFor("scholarship-officer"));
 
   // The work the role exists for.
@@ -480,6 +480,22 @@ test("a scholarship officer runs the programme but destroys nothing", () => {
     "updatePastBeneficiary",
     "uploadManagedFormFile",
     "renameManagedFormFile",
+    /*
+     * Added when the website adopted them into the role. Detaching a
+     * document is the one delete it holds: this role attaches the file in
+     * the first place, and a wrong report card on a child's record is a
+     * thing to take down now rather than a ticket for a superadmin. The
+     * records behind the documents stay undeletable, which the next loop
+     * is what proves.
+     */
+    "removeApplicantOtherDoc",
+    "removeScholarOtherDocument",
+    // Exports and multi-row status changes: triage, not destruction.
+    "exportApplicantsCSV",
+    "exportScholarsCSV",
+    "exportBeneficiariesCSV",
+    "bulkUpdateApplicantStatus",
+    "bulkUpdateScholarStatus",
   ]) {
     assert.ok(allowed.has(name), `the officer cannot ${name}, which is the job`);
   }
@@ -495,8 +511,6 @@ test("a scholarship officer runs the programme but destroys nothing", () => {
     "deletePastBeneficiary",
     "deleteFormTemplate",
     "deleteManagedFormFile",
-    "removeApplicantOtherDoc",
-    "removeScholarOtherDocument",
     "saveSettings",
     "recomputeAllScores",
     "bulkDeleteApplicants",
@@ -509,8 +523,19 @@ test("a scholarship officer runs the programme but destroys nothing", () => {
   const held = resolvePermissions({ roles: ["scholarship-officer"] });
   assert.equal(held.has("scholars.archive"), false, "the officer can archive a scholar");
   assert.equal(held.has("team.manage"), false, "the officer can manage the team");
-  assert.equal(held.has("records.export"), false, "the officer can export the records");
-  assert.equal(held.has("records.bulk_edit"), false, "the officer can bulk-edit");
+  assert.equal(held.has("resources.delete"), false, "the officer can empty the resource library");
+
+  /*
+   * The line the three added permissions have to stay the right side of.
+   * A multi-row delete needs `records.bulk_delete`, which is
+   * superadmin-only, so holding `records.bulk_edit` does not get the
+   * officer near one -- and `documents.delete` detaches a file without
+   * reaching the record it hangs off.
+   */
+  assert.equal(held.has("records.bulk_delete"), false, "the officer can bulk-delete");
+  for (const name of ["applicants.delete", "scholars.delete", "beneficiaries.delete"] as const) {
+    assert.equal(held.has(name), false, `the officer holds ${name}`);
+  }
 });
 
 test("every control a role is offered is an action it could finish", () => {
