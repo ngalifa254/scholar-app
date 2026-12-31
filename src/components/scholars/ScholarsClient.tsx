@@ -16,6 +16,7 @@ import {
   Download,
   Tag,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,7 @@ import { updateScholarProgramStatus } from "@/lib/actions";
 import { bulkDeleteScholars, bulkUpdateScholarStatus } from "@/lib/bulk-actions";
 import { useRowSelection } from "@/lib/use-row-selection";
 import { csvFilename, downloadCsv } from "@/lib/download-csv";
+import { isInteractive } from "@/lib/utils";
 import type { Scholar, ScholarStatus } from "@/types";
 
 const STATUS_CONFIG: Record<ScholarStatus, { label: string; className: string }> = {
@@ -242,18 +244,46 @@ export default function ScholarsClient({ initialScholars }: Props) {
     );
   }
 
+  /**
+   * Opens the confirmation, and closes the detail sheet on the way.
+   *
+   * Every delete starts here, wherever it was picked from, so the
+   * confirmation is never the second dialog on screen -- the one underneath
+   * would hold the focus trap and cover it.
+   */
+  /** The programme-status confirmation, opened the same careful way. */
+  function askToChangeStatus(scholar: Scholar, status: ScholarStatus) {
+    setStatusError(null);
+    setDetailTarget(null);
+    setStatusTarget({ scholar, status });
+  }
+
+  function askToDelete(scholar: Scholar) {
+    setDeleteError(null);
+    setDetailTarget(null);
+    setDeleteTarget(scholar);
+  }
+
+  function closeDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
   async function handleDelete() {
     if (!deleteTarget) return;
+    const deleted = deleteTarget;
     setDeleting(true);
     setDeleteError(null);
-    const result = await deleteScholar(deleteTarget.id);
+    const result = await deleteScholar(deleted.id);
     setDeleting(false);
     if (result?.error) {
       setDeleteError(result.error);
       return;
     }
-    setScholars((prev) => prev.filter((s) => s.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setScholars((prev) => prev.filter((s) => s.id !== deleted.id));
+    selection.clear();
+    closeDelete();
+    pushToast(`${deleted.firstName} ${deleted.lastName} removed from scholars.`);
   }
 
   async function handleProgramStatusChange() {
@@ -440,7 +470,16 @@ export default function ScholarsClient({ initialScholars }: Props) {
                     className="group cursor-pointer hover:bg-muted"
                     tabIndex={0}
                     onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("a,button")) return;
+                      /*
+                       * Anything interactive inside the row speaks for itself.
+                       * Asked of the element rather than of its tag name: a
+                       * menu item is a div with role="menuitem", and reading
+                       * only for <a> and <button> is what let picking Delete
+                       * open this sheet on top of the confirmation. The menu
+                       * panel stops its own clicks too, so this is the second
+                       * of two guards, not the only one.
+                       */
+                      if (isInteractive(event.target as HTMLElement)) return;
                       setDetailTarget(scholar);
                     }}
                     onKeyDown={(event) => {
@@ -497,7 +536,8 @@ export default function ScholarsClient({ initialScholars }: Props) {
                         {cfg.label}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    {/* Stops the ⋯ trigger from also opening the detail sheet. */}
+                    <TableCell onClick={(event) => event.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -530,7 +570,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
                           <DropdownMenuSeparator />
                           {scholar.status === "withdrawn" || scholar.status === "archived" ? (
                             canEdit && (
-                              <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "active" }); }}>
+                              <DropdownMenuItem onClick={() => askToChangeStatus(scholar, "active")}>
                                 <RotateCcw className="mr-2 h-4 w-4" /> Restore to active
                               </DropdownMenuItem>
                             )
@@ -539,12 +579,12 @@ export default function ScholarsClient({ initialScholars }: Props) {
                               {/* Removing from the programme is an ordinary
                                   status change, so it is not gated here. */}
                               {canArchive && (
-                                <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "archived" }); }}>
+                                <DropdownMenuItem onClick={() => askToChangeStatus(scholar, "archived")}>
                                   <Archive className="mr-2 h-4 w-4" /> Archive to Past beneficiaries
                                 </DropdownMenuItem>
                               )}
                               {canEdit && (
-                                <DropdownMenuItem onClick={() => { setStatusError(null); setStatusTarget({ scholar, status: "withdrawn" }); }}>
+                                <DropdownMenuItem onClick={() => askToChangeStatus(scholar, "withdrawn")}>
                                   <UserRoundX className="mr-2 h-4 w-4" /> Remove from program
                                 </DropdownMenuItem>
                               )}
@@ -554,7 +594,7 @@ export default function ScholarsClient({ initialScholars }: Props) {
                           {canDelete && (
                             <DropdownMenuItem
                               className="text-destructive flex items-center gap-2"
-                              onClick={() => setDeleteTarget(scholar)}
+                              onClick={() => askToDelete(scholar)}
                             >
                               <Trash2 className="w-4 h-4" /> Delete
                             </DropdownMenuItem>
@@ -610,7 +650,9 @@ export default function ScholarsClient({ initialScholars }: Props) {
             variant="outline"
             size="sm"
             disabled={bulkBusy}
-            onClick={() => { setBulkDeleteError(null); setBulkDeleteOpen(true); }}
+            // Closes the detail sheet first, for the same reason a single
+            // delete does: the confirmation has to be the only dialog open.
+            onClick={() => { setBulkDeleteError(null); setDetailTarget(null); setBulkDeleteOpen(true); }}
             className="gap-1.5 text-destructive hover:text-destructive"
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Delete selected
@@ -701,15 +743,15 @@ export default function ScholarsClient({ initialScholars }: Props) {
       <Dialog
         open={!!deleteTarget}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null);
-            setDeleteError(null);
-          }
+          if (!open && !deleting) closeDelete();
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove scholar</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              Remove scholar?
+            </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to remove{" "}
@@ -718,19 +760,17 @@ export default function ScholarsClient({ initialScholars }: Props) {
             </span>{" "}
             from the scholars list? This action cannot be undone.
           </p>
-          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
           <div className="flex justify-end gap-2 mt-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setDeleteTarget(null);
-                setDeleteError(null);
-              }}
-              disabled={deleting}
-            >
+            <Button type="button" variant="outline" onClick={closeDelete} disabled={deleting}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={deleting} className="gap-1.5">
+              {deleting ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+              )}
               {deleting ? "Removing…" : "Remove"}
             </Button>
           </div>

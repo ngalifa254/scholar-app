@@ -48,14 +48,36 @@ const DropdownMenuSubContent = React.forwardRef<
 ));
 DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayName;
 
+/**
+ * The menu panel.
+ *
+ * It stops a click reaching whatever the menu was rendered inside. The panel
+ * is portalled to `document.body`, so in the DOM it is nowhere near the row
+ * that opened it -- but React dispatches events along the *React* tree, not
+ * the DOM tree, so a click on a menu item still runs the `onClick` of the
+ * table row the `<DropdownMenu>` is written inside. That is how picking
+ * "Delete" also opened the row's detail sheet, which then took the focus trap
+ * and covered the delete confirmation. A row's guard cannot catch it either:
+ * a menu item is a `<div role="menuitem">`, so a check for an enclosing
+ * `<a>` or `<button>` sees nothing.
+ *
+ * Fixing it here rather than in each list means no future menu item can leak a
+ * click into its surroundings. Navigation is untouched: a `DropdownMenuItem`
+ * rendered `asChild` as a `<Link>` still follows the link, because this stops
+ * propagation and never the default.
+ */
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
+>(({ className, sideOffset = 4, onClick, ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
+      onClick={(event) => {
+        onClick?.(event);
+        event.stopPropagation();
+      }}
       className={cn(
         "z-50 min-w-[8rem] overflow-hidden rounded-md border border-border bg-card p-1 text-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         className

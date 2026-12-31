@@ -12,6 +12,7 @@ import {
   Trash2,
   Download,
   Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
@@ -188,18 +189,36 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
     );
   }
 
+  /**
+   * Opens the confirmation. The rows of this list are not clickable, so there
+   * is no detail sheet to close first -- but every delete still starts in one
+   * place, so the three lists behave the same way.
+   */
+  function askToDelete(beneficiary: PastBeneficiary) {
+    setDeleteError(null);
+    setDeleteTarget(beneficiary);
+  }
+
+  function closeDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
   async function handleDelete() {
     if (!deleteTarget) return;
+    const deleted = deleteTarget;
     setDeleting(true);
     setDeleteError(null);
-    const result = await deletePastBeneficiary(deleteTarget.id);
+    const result = await deletePastBeneficiary(deleted.id);
     setDeleting(false);
     if (result?.error) {
       setDeleteError(result.error);
       return;
     }
-    setBeneficiaries((prev) => prev.filter((b) => b.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setBeneficiaries((prev) => prev.filter((b) => b.id !== deleted.id));
+    selection.clear();
+    closeDelete();
+    pushToast(`${deleted.firstName} ${deleted.lastName} removed from past beneficiaries.`);
   }
 
   return (
@@ -424,7 +443,7 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="text-destructive flex items-center gap-2"
-                                onClick={() => setDeleteTarget(b)}
+                                onClick={() => askToDelete(b)}
                               >
                                 <Trash2 className="w-4 h-4" /> Delete
                               </DropdownMenuItem>
@@ -489,15 +508,15 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
       <Dialog
         open={!!deleteTarget}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteTarget(null);
-            setDeleteError(null);
-          }
+          if (!open && !deleting) closeDelete();
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove beneficiary</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              Remove beneficiary?
+            </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to remove{" "}
@@ -506,19 +525,17 @@ export default function BeneficiariesClient({ initialBeneficiaries }: Props) {
             </span>{" "}
             from the past beneficiaries list? This action cannot be undone.
           </p>
-          {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
           <div className="flex justify-end gap-2 mt-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setDeleteTarget(null);
-                setDeleteError(null);
-              }}
-              disabled={deleting}
-            >
+            <Button type="button" variant="outline" onClick={closeDelete} disabled={deleting}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={deleting} className="gap-1.5">
+              {deleting ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+              )}
               {deleting ? "Removing…" : "Remove"}
             </Button>
           </div>

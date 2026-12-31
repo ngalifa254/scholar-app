@@ -63,6 +63,7 @@ import {
   getStatusConfig,
   getScoreColor,
   formatDate,
+  isInteractive,
 } from "@/lib/utils";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import { ACADEMIC_LABELS, CHILD_STATUS_LABELS } from "@/lib/scoring";
@@ -262,18 +263,39 @@ export default function ApplicantsClient({
     );
   }
 
+  /**
+   * Opens the confirmation, and closes the detail sheet on the way.
+   *
+   * Every delete starts here, wherever it was picked from, so the
+   * confirmation is never the second dialog on screen -- the one underneath
+   * would hold the focus trap and cover it.
+   */
+  function askToDelete(applicant: Applicant) {
+    setDeleteError(null);
+    setDetailTarget(null);
+    setDeleteTarget(applicant);
+  }
+
+  function closeDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
   async function handleDelete() {
     if (!deleteTarget) return;
+    const deleted = deleteTarget;
     setDeleting(true);
     setDeleteError(null);
-    const result = await deleteApplicant(deleteTarget.id);
+    const result = await deleteApplicant(deleted.id);
     setDeleting(false);
     if (result.error) {
       setDeleteError(result.error);
       return;
     }
-    setApplicants((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setApplicants((prev) => prev.filter((a) => a.id !== deleted.id));
+    selection.clear();
+    closeDelete();
+    pushToast(`${deleted.firstName} ${deleted.lastName} deleted.`);
   }
 
   async function handleClearAll() {
@@ -325,7 +347,7 @@ export default function ApplicantsClient({
             </Button>
           )}
           {canPurge && applicants.length > 0 && (
-            <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setClearAllOpen(true); }}>
+            <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setDetailTarget(null); setClearAllOpen(true); }}>
               <Trash2 className="h-4 w-4" /> Clear applicants
             </Button>
           )}
@@ -464,7 +486,16 @@ export default function ApplicantsClient({
                     className="group cursor-pointer hover:bg-muted"
                     tabIndex={0}
                     onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("a,button")) return;
+                      /*
+                       * Anything interactive inside the row speaks for itself.
+                       * Asked of the element rather than of its tag name: a
+                       * menu item is a div with role="menuitem", and reading
+                       * only for <a> and <button> is what let picking Delete
+                       * open this sheet on top of the confirmation. The menu
+                       * panel stops its own clicks too, so this is the second
+                       * of two guards, not the only one.
+                       */
+                      if (isInteractive(event.target as HTMLElement)) return;
                       setDetailTarget(app);
                     }}
                     onKeyDown={(event) => {
@@ -535,7 +566,8 @@ export default function ApplicantsClient({
                     <TableCell className="hidden whitespace-nowrap xl:table-cell text-xs text-muted-foreground">
                       {formatDate(app.appliedDate)}
                     </TableCell>
-                    <TableCell>
+                    {/* Stops the ⋯ trigger from also opening the detail sheet. */}
+                    <TableCell onClick={(event) => event.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -565,7 +597,7 @@ export default function ApplicantsClient({
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="text-destructive flex items-center gap-2"
-                                onClick={() => setDeleteTarget(app)}
+                                onClick={() => askToDelete(app)}
                               >
                                 <Trash2 className="w-4 h-4" /> Delete
                               </DropdownMenuItem>
@@ -622,7 +654,9 @@ export default function ApplicantsClient({
             variant="outline"
             size="sm"
             disabled={bulkBusy}
-            onClick={() => { setBulkDeleteError(null); setBulkDeleteOpen(true); }}
+            // Closes the detail sheet first, for the same reason a single
+            // delete does: the confirmation has to be the only dialog open.
+            onClick={() => { setBulkDeleteError(null); setDetailTarget(null); setBulkDeleteOpen(true); }}
             className="gap-1.5 text-destructive hover:text-destructive"
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Delete selected
@@ -738,10 +772,13 @@ export default function ApplicantsClient({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setDeleteError(null); } }}>
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleting) closeDelete(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete applicant</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              Delete applicant?
+            </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to delete{" "}
@@ -750,14 +787,17 @@ export default function ApplicantsClient({
             </span>
             ? This action cannot be undone.
           </p>
-          {deleteError && (
-            <p className="text-sm text-destructive">{deleteError}</p>
-          )}
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
           <div className="flex justify-end gap-2 mt-2">
-            <Button variant="outline" onClick={() => { setDeleteTarget(null); setDeleteError(null); }} disabled={deleting}>
+            <Button type="button" variant="outline" onClick={closeDelete} disabled={deleting}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={deleting} className="gap-1.5">
+              {deleting ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+              )}
               {deleting ? "Deleting…" : "Delete"}
             </Button>
           </div>
