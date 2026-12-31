@@ -77,8 +77,14 @@ requires a staff session.
   `src/lib/bulk-actions.ts` (multi-row status changes and deletes). Nothing
   here writes to `admins`: team membership is the website dashboard's.
 - **Files** live in Cloud Storage under `applicant-photos/{photos,docs,reports}/`
-  and are served only through the authenticated `GET /api/files` route, which
-  restricts the path prefix and the returned content types. It streams the
+  and are served only through the `GET /api/files` route, which requires a
+  staff session **and `documents.view`**, and restricts the path prefix and
+  the returned content types. The permission is the point: a session only
+  answers "is this anybody at all", and two of the six built-in roles
+  (`race-coordinator`, `finance`) hold no record permission whatsoever, so
+  without it a signed-in website administrator could read every child's
+  photo, guardian ID and report card by typing the URL. A signed-in caller
+  without it gets a 403, not a 404: the refusal is about them, not the path. It streams the
   Storage body rather than buffering it, and sends
   `Cache-Control: private, max-age=86400` with the object's ETag, forwarding
   `If-None-Match` to Cloud Storage so a revalidation costs no bytes. The cache
@@ -180,8 +186,13 @@ requires a staff session.
   through every action's guard to every gate in the UI: a **viewer** can
   complete no action at all and is offered no control anywhere, and a
   **scholarship officer** can run the programme -- create, edit, set a status,
-  promote, upload -- but holds no delete, no archive, no scoring, no settings,
-  no team, and neither `records.export` nor `records.bulk_edit`. They are the
+  promote, upload, export, change statuses in bulk, and detach a document --
+  but deletes no record, archives nothing, and holds no scoring, no settings,
+  no team and no `records.bulk_delete`. `documents.delete` is the one delete
+  it holds: this role attaches the file in the first place, and a wrong
+  report card on a child's record is a thing to take down now rather than a
+  ticket for a superadmin -- the record behind the document stays
+  undeletable. They are the
   roles nobody has used in anger, which is why they are the ones under test. Staff
   keep reading every record, creating, editing, uploading documents, single and
   bulk status changes, and exporting. A superadmin also holds every **delete**
