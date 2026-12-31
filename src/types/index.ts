@@ -9,6 +9,19 @@ export type ChildStatus =
 
 export type AcademicMerit = 'ee' | 'me' | 'ae' | 'be';
 
+/**
+ * A KJSEA achievement level, one per learning area. The points, the labels and
+ * the learning areas themselves live in `src/lib/kjsea.ts`.
+ */
+export type KjseaLevel = 'EE1' | 'EE2' | 'ME1' | 'ME2' | 'AE1' | 'AE2' | 'BE1' | 'BE2';
+
+/**
+ * Grades by learning area id, as stored in an applicant's `kjsea_grades` map.
+ * Keyed by a plain string rather than by the nine subject ids, so a record
+ * graded under a learning area that has since been renamed still parses.
+ */
+export type KjseaGrades = Record<string, KjseaLevel>;
+
 export type CharacterLeadership = 'excellent' | 'good' | 'average' | 'below_average';
 
 export interface Applicant {
@@ -25,6 +38,12 @@ export interface Applicant {
   age: number;
   childStatus: ChildStatus;
   academicMerit: AcademicMerit;
+  /**
+   * KJSEA results, when they have been entered. Additive: an applicant
+   * recorded before this field existed has none, and academic merit is still
+   * scored from `academicMerit` for them.
+   */
+  kjseaGrades?: KjseaGrades;
   characterLeadership: CharacterLeadership;
   guardianName: string;
   guardianContact: string;

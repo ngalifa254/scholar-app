@@ -1,3 +1,4 @@
+import { hasKjseaGrades, kjseaAcademicScore } from "./kjsea";
 import type { Applicant } from "@/types";
 
 export const CHILD_STATUS_LABELS: Record<string, string> = {
@@ -55,6 +56,7 @@ type ScoringInput = Pick<
   Applicant,
   | "childStatus"
   | "academicMerit"
+  | "kjseaGrades"
   | "characterLeadership"
   | "hardshipChronicallyIll"
   | "hardshipDistanceToSchool"
@@ -62,22 +64,91 @@ type ScoringInput = Pick<
   | "hardshipNoCleanWater"
 >;
 
-export function computeScore(applicant: ScoringInput): number {
-  const childScore = CHILD_STATUS_SCORES[applicant.childStatus] ?? 0;
-  const academicScore = ACADEMIC_SCORES[applicant.academicMerit] ?? 0;
-  const characterScore = CHARACTER_SCORES[applicant.characterLeadership] ?? 0;
-  const hardshipCount = [
+/** The four weights as percentages. They are expected to add up to 100. */
+export interface ScoreWeights {
+  readonly childStatus: number;
+  readonly academic: number;
+  readonly character: number;
+  readonly hardship: number;
+}
+
+/**
+ * The weights `computeScore` uses when it is given none: what `settings/1`
+ * starts out holding.
+ */
+export const DEFAULT_WEIGHTS: ScoreWeights = {
+  childStatus: 40,
+  academic: 30,
+  character: 20,
+  hardship: 10,
+};
+
+/**
+ * Academic merit, 0–100.
+ *
+ * KJSEA points when any learning area is graded, and the old EE/ME/AE/BE level
+ * when none is. The fallback is the whole point: a record entered before KJSEA
+ * grades existed keeps the score it already had, and only moves once somebody
+ * types grades in.
+ */
+export function academicScore(applicant: Pick<ScoringInput, "academicMerit" | "kjseaGrades">): number {
+  const fromGrades = kjseaAcademicScore(applicant.kjseaGrades);
+  if (fromGrades !== null) return fromGrades;
+  return ACADEMIC_SCORES[applicant.academicMerit] ?? 0;
+}
+
+/** Whether academic merit came from KJSEA points rather than the CBC level. */
+export function scoredFromKjsea(applicant: Pick<ScoringInput, "kjseaGrades">): boolean {
+  return hasKjseaGrades(applicant.kjseaGrades);
+}
+
+/** How many hardship flags are set, and what they are worth: 25 each, capped at 100. */
+export function hardshipScore(
+  applicant: Pick<
+    ScoringInput,
+    | "hardshipChronicallyIll"
+    | "hardshipDistanceToSchool"
+    | "hardshipHeavyChores"
+    | "hardshipNoCleanWater"
+  >
+): number {
+  const count = [
     applicant.hardshipChronicallyIll,
     applicant.hardshipDistanceToSchool,
     applicant.hardshipHeavyChores,
     applicant.hardshipNoCleanWater,
   ].filter(Boolean).length;
-  const hardshipScore = Math.min(100, hardshipCount * 25);
+  return Math.min(100, count * 25);
+}
 
+/** Each dimension on its own 0–100 scale, before the weights are applied. */
+export function scoreDimensions(applicant: ScoringInput) {
+  return {
+    childStatus: CHILD_STATUS_SCORES[applicant.childStatus] ?? 0,
+    academic: academicScore(applicant),
+    character: CHARACTER_SCORES[applicant.characterLeadership] ?? 0,
+    hardship: hardshipScore(applicant),
+  };
+}
+
+/**
+ * The weighted total, 0–100.
+ *
+ * One function for every caller: the forms score a single applicant with the
+ * defaults, and `recomputeAllScores` passes the weights saved in
+ * `settings/1`. It used to be two -- this and a copy inlined in the action --
+ * which is how a change to the academic dimension could land in one and not
+ * the other.
+ */
+export function computeScore(
+  applicant: ScoringInput,
+  weights: ScoreWeights = DEFAULT_WEIGHTS
+): number {
+  const dimensions = scoreDimensions(applicant);
   return Math.round(
-    childScore * 0.4 +
-    academicScore * 0.3 +
-    characterScore * 0.2 +
-    hardshipScore * 0.1
+    dimensions.childStatus * (weights.childStatus / 100) +
+    dimensions.academic * (weights.academic / 100) +
+    dimensions.character * (weights.character / 100) +
+    dimensions.hardship * (weights.hardship / 100)
   );
 }

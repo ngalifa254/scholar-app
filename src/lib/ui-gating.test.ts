@@ -111,14 +111,17 @@ const DELEGATES = ["bulkSetStatus", "bulkDelete"] as const;
 
 /**
  * Guards that only apply on one branch, so holding them is not needed to use
- * the action at all. Archiving is the only one: every status change needs
+ * the action at all. There are two: every status change needs
  * `scholars.edit`, and the one that copies the scholar across and deletes the
- * original needs `scholars.archive` on top. Declared rather than inferred, and
- * the test below proves each really is nested inside a branch -- otherwise
- * this list could be used to excuse an unconditional guard.
+ * original needs `scholars.archive` on top; and every settings save needs
+ * `settings.edit`, while one that moves a scoring weight needs
+ * `scoring.edit` on top. Declared rather than inferred, and the test below
+ * proves each really is nested inside a branch -- otherwise this list could be
+ * used to excuse an unconditional guard.
  */
 const CONDITIONAL_GUARDS: Array<[action: string, permission: Permission]> = [
   ["updateScholarProgramStatus", "scholars.archive"],
+  ["saveSettings", "scoring.edit"],
 ];
 
 function permissionsRequiredBy(source: string, name: string): Permission[] {
@@ -217,7 +220,7 @@ const COMPONENT_GATES: Array<[path: string, permissions: string[]]> = [
     "src/components/applicants/ApplicantsClient.tsx",
     ["applicants.delete", "applicants.purge", "records.bulk_delete", "settings.edit"],
   ],
-  ["src/components/applicants/ProgrammeScoringSheet.tsx", ["scoring.recompute"]],
+  ["src/components/applicants/ProgrammeScoringSheet.tsx", ["scoring.edit", "scoring.recompute"]],
   ["src/components/scholars/ScholarsClient.tsx", ["scholars.delete", "scholars.archive", "records.bulk_delete"]],
   ["src/components/scholars/ScholarDetailClient.tsx", ["scholars.archive"]],
   ["src/components/past-beneficiaries/BeneficiariesClient.tsx", ["beneficiaries.delete", "records.bulk_delete"]],

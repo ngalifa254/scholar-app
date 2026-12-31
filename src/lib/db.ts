@@ -1,4 +1,5 @@
 import { getStaffFirestore } from "./staff-firestore";
+import { parseKjseaGrades } from "./kjsea";
 import type {
   Applicant,
   AppSettings,
@@ -67,6 +68,8 @@ type ApplicantRow = {
   age: number;
   child_status: ChildStatus;
   academic_merit: AcademicMerit;
+  /** The KJSEA grades map. Absent on every record entered before it existed. */
+  kjsea_grades?: Record<string, unknown> | null;
   character_leadership: CharacterLeadership;
   guardian_name: string;
   guardian_contact: string;
@@ -113,6 +116,9 @@ function rowToApplicant(row: ApplicantRow): Applicant {
     age: row.age ?? 0,
     childStatus: row.child_status,
     academicMerit: row.academic_merit,
+    // Parsed rather than trusted: anything in the map that is not one of the
+    // eight levels is left out of the scoring, not out of the record.
+    kjseaGrades: parseKjseaGrades(row.kjsea_grades),
     characterLeadership: row.character_leadership,
     guardianName: row.guardian_name ?? "",
     guardianContact: row.guardian_contact ?? "",

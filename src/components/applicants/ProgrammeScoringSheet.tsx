@@ -25,7 +25,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 
 const WEIGHT_FIELDS = [
   { key: "scoringChildStatus" as const, label: "Family situation", desc: "Orphan/guardian background" },
-  { key: "scoringAcademic" as const, label: "Academic merit (CBC)", desc: "EE / ME / AE / BE level" },
+  { key: "scoringAcademic" as const, label: "Academic merit (CBC)", desc: "KJSEA points (out of 72)" },
   { key: "scoringCharacter" as const, label: "Character & Leadership", desc: "Excellent to below average" },
   { key: "scoringHardship" as const, label: "Hardship indicators", desc: "Number of hardship factors" },
 ];
@@ -34,14 +34,16 @@ const WEIGHT_FIELDS = [
  * Programme dates and scoring weights, in a drawer on the Applicants page.
  * These used to be the first two tabs of the Settings page.
  *
- * Saving and recomputing are separate permissions -- `settings.edit` and
- * `scoring.recompute` -- and `saveSettings` and `recomputeAllScores` check
- * them again: the weights decide who is selected. Only a superadmin holds
- * either today. Staff still see the values, read-only, because knowing how
+ * Three permissions, because the sheet does three things. `settings.edit`
+ * covers the programme dates and the quota; `scoring.edit` the four weights,
+ * which decide who is selected and so are not a programme date; and
+ * `scoring.recompute` the re-scoring of every applicant. `saveSettings` and
+ * `recomputeAllScores` check all three again. Only a superadmin holds any of
+ * them today. Staff still see the values, read-only, because knowing how
  * applicants are scored is part of reading the scores.
  *
  * `canEdit` stays a prop because the Applicants page already asks the
- * question for its own header; the recompute button asks for itself.
+ * settings question for its own header; the other two ask for themselves.
  */
 export default function ProgrammeScoringSheet({
   settings,
@@ -51,6 +53,7 @@ export default function ProgrammeScoringSheet({
   canEdit?: boolean;
   settings: AppSettings;
 }) {
+  const canEditWeights = useCan("scoring.edit");
   const canRecompute = useCan("scoring.recompute");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<AppSettings>(settings);
@@ -118,11 +121,17 @@ export default function ProgrammeScoringSheet({
   // Named one by one rather than as a single sentence, because they are two
   // permissions: a role could hold one without the other.
   const restrictions = [
-    canEdit ? "" : "change the weights",
+    canEditWeights ? "" : "change the weights",
     canRecompute ? "" : "recompute every applicant's score",
   ].filter(Boolean);
 
-  const saveButton = !canEdit ? null : (
+  /**
+   * One button, rendered on whichever tab the person may save from. The
+   * Programme tab passes `settings.edit` and the Scoring tab
+   * `scoring.edit`: a role holding only one of the two still gets a Save
+   * where its own fields are, and none where they are read-only.
+   */
+  const saveButtonFor = (allowed: boolean) => !allowed ? null : (
     <div className="flex items-center gap-3 pt-2">
       <Button onClick={handleSave} disabled={saveState === "saving"} className="flex items-center gap-2">
         {saveState === "saving" ? (
@@ -135,7 +144,7 @@ export default function ProgrammeScoringSheet({
         {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved" : "Save changes"}
       </Button>
       {saveState === "error" && (
-        <p className="flex items-center gap-1 text-sm text-destructive">
+        <p role="alert" className="flex items-center gap-1 text-sm text-destructive">
           <AlertCircle aria-hidden="true" className="h-4 w-4" /> {saveError}
         </p>
       )}
@@ -224,7 +233,7 @@ export default function ProgrammeScoringSheet({
                   />
                 </div>
               </div>
-              {saveButton}
+              {saveButtonFor(canEdit)}
             </TabsContent>
 
             <TabsContent value="scoring" className="space-y-5">
@@ -244,7 +253,7 @@ export default function ProgrammeScoringSheet({
                       min={0}
                       max={100}
                       value={form[key]}
-                      disabled={!canEdit}
+                      disabled={!canEditWeights}
                       aria-label={`${label} weight, percent`}
                       onChange={(event) => set(key, Number(event.target.value))}
                       className="w-20 text-right"
@@ -266,7 +275,7 @@ export default function ProgrammeScoringSheet({
               </div>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                {saveButton}
+                {saveButtonFor(canEditWeights)}
                 {canRecompute && (
                   <Button
                     variant="outline"

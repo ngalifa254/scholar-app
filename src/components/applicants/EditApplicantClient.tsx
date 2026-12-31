@@ -19,7 +19,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { updateApplicant } from "@/lib/actions";
-import type { Applicant, ApplicantStatus } from "@/types";
+import { KjseaResultsEditor } from "@/components/applicants/KjseaResults";
+import type { Applicant, ApplicantStatus, KjseaGrades } from "@/types";
 
 interface Props {
   applicant: Applicant;
@@ -31,6 +32,12 @@ export default function EditApplicantClient({ applicant: original }: Props) {
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(original.profilePhotoUrl ?? null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /*
+   * The KJSEA grades are a map, not a scalar, so they sit beside the flat form
+   * rather than inside it. The whole stored map is kept, including any key the
+   * editor does not render, so a save never drops a grade.
+   */
+  const [kjseaGrades, setKjseaGrades] = useState<KjseaGrades>(original.kjseaGrades ?? {});
   const [form, setForm] = useState({
     firstName: original.firstName,
     lastName: original.lastName,
@@ -75,6 +82,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
     setError(null);
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, String(v)));
+    fd.append("kjseaGrades", JSON.stringify(kjseaGrades));
     fd.append("existingPhotoUrl", original.profilePhotoUrl ?? "");
     if (profilePhoto) fd.append("profilePhoto", profilePhoto);
     const result = await updateApplicant(original.id, null, fd);
@@ -270,6 +278,19 @@ export default function EditApplicantClient({ applicant: original }: Props) {
         <Card>
           <CardHeader><CardTitle>Academic assessment</CardTitle></CardHeader>
           <CardContent className="space-y-5">
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-sm font-medium leading-none">KJSEA results</h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  One level per learning area, EE1 (8 points) down to BE2 (1 point). Entering any
+                  of them scores academic merit from the points instead of the CBC level.
+                </p>
+              </div>
+              <KjseaResultsEditor grades={kjseaGrades} onChange={setKjseaGrades} />
+            </div>
+
+            <Separator />
+
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="academic-merit-cbc">Academic merit (CBC)</Label>

@@ -29,10 +29,11 @@ import {
   CHILD_STATUS_LABELS,
   ACADEMIC_LABELS,
   CHARACTER_LABELS,
-  CHILD_STATUS_SCORES,
-  ACADEMIC_SCORES,
-  CHARACTER_SCORES,
+  scoreDimensions,
+  scoredFromKjsea,
 } from "@/lib/scoring";
+import { KJSEA_MAX_POINTS, kjseaTotalPoints } from "@/lib/kjsea";
+import { KjseaResultsSummary } from "@/components/applicants/KjseaResults";
 import DocumentsTab from "@/components/applicants/DocumentsTab";
 import { addSelectedApplicantToScholars, updateApplicantStatus } from "@/lib/actions";
 import type { Applicant, ApplicantStatus } from "@/types";
@@ -99,29 +100,28 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
     app.hardshipHeavyChores,
     app.hardshipNoCleanWater,
   ].filter(Boolean).length;
-  const hardshipScore = Math.min(100, hardshipCount * 25);
 
-  const scoreDimensions = [
+  /*
+   * Read from the same functions the score was written with, so the breakdown
+   * cannot drift from the total above it -- and so academic merit reads from
+   * the KJSEA points whenever any learning area is graded.
+   */
+  const dimensions = scoreDimensions(app);
+  const fromKjsea = scoredFromKjsea(app);
+  const hardshipScore = dimensions.hardship;
+
+  const breakdown = [
+    { label: "Family situation", weight: "40%", score: dimensions.childStatus, note: "" },
     {
-      label: "Family situation",
-      weight: "40%",
-      score: CHILD_STATUS_SCORES[app.childStatus] ?? 0,
-    },
-    {
-      label: "Academic merit (CBC)",
+      label: "Academic merit",
       weight: "30%",
-      score: ACADEMIC_SCORES[app.academicMerit] ?? 0,
+      score: dimensions.academic,
+      note: fromKjsea
+        ? `KJSEA, ${kjseaTotalPoints(app.kjseaGrades)} of ${KJSEA_MAX_POINTS} points`
+        : "CBC level, no KJSEA results entered",
     },
-    {
-      label: "Character & Leadership",
-      weight: "20%",
-      score: CHARACTER_SCORES[app.characterLeadership] ?? 0,
-    },
-    {
-      label: "Hardship indicators",
-      weight: "10%",
-      score: hardshipScore,
-    },
+    { label: "Character & Leadership", weight: "20%", score: dimensions.character, note: "" },
+    { label: "Hardship indicators", weight: "10%", score: hardshipScore, note: "" },
   ];
 
   return (
@@ -236,6 +236,15 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
           </TabsList>
 
           <TabsContent value="overview" className="mt-4 space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>KJSEA results</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <KjseaResultsSummary grades={app.kjseaGrades ?? {}} />
+              </CardContent>
+            </Card>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-6">
               {/* Academic */}
               <Card>
@@ -338,12 +347,13 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                 </p>
               </CardHeader>
               <CardContent className="space-y-5">
-                {scoreDimensions.map((d) => (
+                {breakdown.map((d) => (
                   <div key={d.label}>
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2">
                         <span className="text-sm font-medium">{d.label}</span>
                         <span className="text-xs text-muted-foreground">({d.weight} weight)</span>
+                        {d.note && <span className="text-xs text-muted-foreground">· {d.note}</span>}
                       </div>
                       <span className={`text-sm font-bold ${getScoreColor(d.score)}`}>
                         {d.score}/100
