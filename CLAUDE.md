@@ -267,6 +267,18 @@ requires a staff session.
 - **Every delete is superadmin-only**, in bulk and one at a time. The lists
   hide the button for everyone else, and the server actions check again before
   deleting. Bulk status changes need only a staff session.
+  A bulk delete asks for **two** permissions, because it is the same deletion
+  repeated: `records.bulk_delete`, and the collection's own delete
+  (`applicants.delete`, `scholars.delete`, `beneficiaries.delete`). No
+  built-in role can tell the difference -- all four are superadmin-only -- but
+  a **custom role** can: `resolveStaffAccess` reads any role id that is not
+  built in from `roles/{roleId}`, and a document written there could name
+  `records.bulk_delete` on its own and empty a collection it holds no delete
+  on. The pair and the reason for it are `bulkDeleteRefusal` in
+  `src/lib/access.ts`, pure and exported so `guards.test.ts` can run the
+  decision against a real resolved permission set instead of reading the
+  action's source; `bulkDelete` is its only caller and still the one that
+  refuses.
   **Every delete asks first, and its confirmation is the only dialog on
   screen**: each list starts one through `askToDelete`, which closes the row
   detail sheet before opening the confirmation, and neither Cancel nor Escape

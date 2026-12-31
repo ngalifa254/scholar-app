@@ -18,7 +18,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { GUARDED_PERMISSIONS } from "./access";
+import {
+  BULK_DELETE_PERMISSIONS,
+  GUARDED_PERMISSIONS,
+  bulkDeleteRefusal,
+  deniedMessage,
+  type BulkDeleteCollection,
+} from "./access";
+import { resolvePermissions, type Permission } from "./permissions";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path: string) => readFileSync(root + path, "utf8");
@@ -26,6 +33,19 @@ const read = (path: string) => readFileSync(root + path, "utf8");
 const actions = read("src/lib/actions.ts");
 const bulkActions = read("src/lib/bulk-actions.ts");
 const staffAuth = read("src/lib/staff-auth.ts");
+
+/*
+ * The part of access.ts that decides, rather than words, a refusal:
+ * `BULK_DELETE_PERMISSIONS` and `bulkDeleteRefusal`, which `bulkDelete` calls.
+ * Only that part, because the rest of the file is MESSAGES, which names every
+ * guarded permission by construction -- counting the whole file as an
+ * enforcement site would make the walk at the bottom of this file pass for
+ * all of them without anything being checked anywhere.
+ */
+const accessSource = read("src/lib/access.ts");
+const bulkDeleteGuard = accessSource.slice(
+  accessSource.indexOf("export const BULK_DELETE_PERMISSIONS")
+);
 
 /** The source of one function, from its signature to the next top-level one. */
 function body(source: string, name: string): string {
@@ -154,14 +174,84 @@ test("bulk delete stays superadmin-only", () => {
     assert.ok(body(bulkActions, name).includes("bulkDelete("), `${name} no longer goes through bulkDelete`);
   }
   const source = body(bulkActions, "bulkDelete");
-  const guard = source.indexOf(`session.permissions.has("records.bulk_delete")`);
-  assert.notEqual(guard, -1, "bulkDelete does not check records.bulk_delete");
+  const guard = source.indexOf("bulkDeleteRefusal(session.permissions, which)");
+  assert.notEqual(guard, -1, "bulkDelete does not ask bulkDeleteRefusal");
+  assert.ok(
+    /if \(refusal\) return \{[^}]*error: refusal/.test(source),
+    "bulkDelete asks for the refusal and then ignores it"
+  );
   for (const reach of ["getStaffFirestore(", "deleteStaffFile(", "deleteStaffPhoto(", "commitInBatches("]) {
     const first = source.indexOf(reach);
     if (first !== -1) assert.ok(guard < first, `bulkDelete reaches ${reach} before checking`);
   }
 });
 
+test("a bulk delete needs the collection's own delete as well as records.bulk_delete", () => {
+  /*
+   * The catalogue says `records.bulk_delete` is "required in addition to the
+   * per-collection delete permission", and for a while this app asked only
+   * the first half. No built-in role can tell the difference -- all four are
+   * superadmin-only -- but a custom role can: `resolveStaffAccess` reads any
+   * role id that is not built in from `roles/{roleId}`, so a document written
+   * there may name `records.bulk_delete` and nothing else. That is the role
+   * these two cases are about, and it is why the pair is checked rather than
+   * assumed.
+   */
+  const custom = (names: Permission[]) =>
+    resolvePermissions({ roles: ["bulk-only"] }, new Map([["bulk-only", names]]));
+
+  for (const [which, perCollection] of Object.entries(BULK_DELETE_PERMISSIONS) as Array<
+    [BulkDeleteCollection, Permission]
+  >) {
+    // Holds the bulk permission, not the collection's delete: refused, and
+    // told which delete it is that they do not have.
+    const bulkOnly = custom(["records.bulk_delete"]);
+    assert.equal(bulkOnly.has("records.bulk_delete"), true, "the fixture lost records.bulk_delete");
+    assert.equal(bulkOnly.has(perCollection), false, `the fixture holds ${perCollection}`);
+    assert.equal(
+      bulkDeleteRefusal(bulkOnly, which),
+      deniedMessage(perCollection),
+      `${which} can be emptied in bulk without ${perCollection}`
+    );
+
+    // Holds both: allowed.
+    assert.equal(
+      bulkDeleteRefusal(custom(["records.bulk_delete", perCollection]), which),
+      null,
+      `${which} is refused to a role holding both permissions`
+    );
+
+    // And the other way round, which is the check that was already there: the
+    // per-collection delete on its own does not buy a multi-row one.
+    assert.equal(
+      bulkDeleteRefusal(custom([perCollection]), which),
+      deniedMessage("records.bulk_delete"),
+      `${which} can be emptied in bulk with only ${perCollection}`
+    );
+  }
+});
+
+test("a superadmin still clears both bulk-delete checks, and nobody else does", () => {
+  // The pair must not have locked out the one role that is meant to hold it.
+  const superadmin = resolvePermissions({ role: "superadmin" });
+  const staff = resolvePermissions({ roles: ["staff-legacy"] });
+  for (const which of Object.keys(BULK_DELETE_PERMISSIONS) as BulkDeleteCollection[]) {
+    assert.equal(bulkDeleteRefusal(superadmin, which), null, `a superadmin cannot bulk-delete ${which}`);
+    assert.equal(
+      bulkDeleteRefusal(staff, which),
+      deniedMessage("records.bulk_delete"),
+      `staff-legacy can bulk-delete ${which}`
+    );
+  }
+});
+
+test("every collection a bulk action can touch has a delete permission named for it", () => {
+  // Adding a fourth collection to BULK_COLLECTIONS without adding its delete
+  // here would not fail to compile if the keys ever stopped having to match,
+  // and a missing key would read as "no permission needed".
+  const declared = [...bulkActions.matchAll(/^  (\w+): \{ collection:/gm)].map((match) => match[1]);
+  assert.deepEqual(declared.sort(), Object.keys(BULK_DELETE_PERMISSIONS).sort());
+});
 test("a bulk status change needs records.bulk_edit, not the delete permission", () => {
   // The counterpart to the test above: narrowing this to superadmins would take
   // triage away from the people who do it, so the two bulk permissions are
@@ -278,7 +368,7 @@ test("documents.view is what the Documents tabs are gated on, so the route agree
   }
 });
 test("every permission with wording of its own is enforced somewhere", () => {
-  const enforced = actions + bulkActions + staffAuth;
+  const enforced = actions + bulkActions + staffAuth + bulkDeleteGuard;
   for (const permission of GUARDED_PERMISSIONS) {
     assert.ok(
       enforced.includes(`"${permission}"`),
