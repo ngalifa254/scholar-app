@@ -32,7 +32,7 @@ const BLANK = "none";
 
 /**
  * What the grades add up to, and where academic merit is coming from because
- * of it.
+ * of it -- on one line.
  *
  * Three states, because there are three: nothing entered, part entered, and
  * finished. The middle one is the one worth being plain about -- the points
@@ -46,42 +46,49 @@ function KjseaTotals({ grades }: { grades: KjseaGrades }) {
 
   if (!hasKjseaGrades(grades)) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No learning areas entered. Academic merit is scored from the CBC level below until all{" "}
-        {KJSEA_SUBJECTS.length} are entered.
+      <p className="text-xs text-muted-foreground">
+        None of the {KJSEA_SUBJECTS.length} entered &mdash; academic merit is scored from the
+        CBC level.
       </p>
     );
   }
 
   if (!isKjseaComplete(grades) || score === null) {
     return (
-      <div className="border-t border-border pt-3">
-        <p className="text-sm font-medium">
-          {graded} of {KJSEA_SUBJECTS.length} entered{" "}
-          <span className="font-normal text-muted-foreground">
-            &mdash; {KJSEA_PARTIAL_NOTE}
-          </span>
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {points} points so far. Academic merit is still scored from the CBC level below.
-        </p>
-      </div>
+      <p className="text-sm">
+        <span className="font-medium">
+          {graded} of {KJSEA_SUBJECTS.length} entered
+        </span>
+        <span className="text-muted-foreground">
+          {" "}
+          &middot; {points} points so far &mdash; {KJSEA_PARTIAL_NOTE}
+        </span>
+      </p>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-border pt-3">
-      <p className="text-sm font-medium">
-        Total: {points} / {KJSEA_MAX_POINTS} points
-      </p>
-      <p className="text-sm text-muted-foreground">
-        Academic merit <span className={`font-bold ${getScoreColor(score)}`}>{score}/100</span>
-      </p>
-    </div>
+    <p className="text-sm">
+      <span className="font-medium">
+        Total {points} / {KJSEA_MAX_POINTS} points
+      </span>
+      <span className="text-muted-foreground">
+        {" "}
+        &middot; academic merit{" "}
+        <span className={`font-bold ${getScoreColor(score)}`}>{score}/100</span>
+      </span>
+    </p>
   );
 }
+
 /**
- * One dropdown per learning area, with the running total underneath.
+ * One dropdown per learning area, three to a row, with the running total on a
+ * single line underneath.
+ *
+ * The option labels are `EE1 · 8` rather than the level's full name: nine of
+ * these sit side by side, and the points are the part that is being compared.
+ * The names are still in `kjsea.ts` and still shown in full on the profile's
+ * read-only summary below.
  *
  * The whole grades map is handed back on every change, including any key that
  * is not one of the nine learning areas listed today: a record graded under a
@@ -104,11 +111,13 @@ export function KjseaResultsEditor({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {KJSEA_SUBJECTS.map((subject) => (
           <div key={subject.id} className="space-y-1.5">
-            <Label htmlFor={`kjsea-${subject.id}`}>{subject.name}</Label>
+            <Label htmlFor={`kjsea-${subject.id}`} className="block truncate">
+              {subject.name}
+            </Label>
             <Select
               value={grades[subject.id] ?? BLANK}
               disabled={disabled}
@@ -121,7 +130,7 @@ export function KjseaResultsEditor({
                 <SelectItem value={BLANK}>Not graded</SelectItem>
                 {KJSEA_LEVELS.map((level) => (
                   <SelectItem key={level.level} value={level.level}>
-                    {level.level} — {level.label} ({level.points})
+                    {level.level} &middot; {level.points}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -134,7 +143,12 @@ export function KjseaResultsEditor({
   );
 }
 
-/** The same results read-only: every graded area, its points, and the total. */
+/**
+ * The same results read-only: every graded area, its points, and the total.
+ *
+ * Three to a row here too, and this is where the levels keep their full names
+ * -- the editor's dropdowns are too narrow for them, a profile is not.
+ */
 export function KjseaResultsSummary({ grades }: { grades: KjseaGrades }) {
   if (!hasKjseaGrades(grades)) {
     return (
@@ -146,18 +160,19 @@ export function KjseaResultsSummary({ grades }: { grades: KjseaGrades }) {
 
   return (
     <div className="space-y-3">
-      <dl className="space-y-2">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
         {KJSEA_SUBJECTS.map((subject) => {
           const entry = kjseaLevelEntry(grades[subject.id]);
           return (
-            <div key={subject.id} className="flex items-baseline justify-between gap-4 text-sm">
-              <dt className="min-w-0 text-muted-foreground">{subject.name}</dt>
-              <dd className="shrink-0 text-right font-semibold">
+            <div key={subject.id} className="min-w-0 text-sm">
+              <dt className="truncate text-xs text-muted-foreground">{subject.name}</dt>
+              <dd className="font-semibold">
                 {entry ? (
                   <>
                     {entry.level}{" "}
                     <span className="font-normal text-muted-foreground">
-                      {entry.label} · {entry.points} {entry.points === 1 ? "point" : "points"}
+                      {entry.label} &middot; {entry.points}{" "}
+                      {entry.points === 1 ? "point" : "points"}
                     </span>
                   </>
                 ) : (

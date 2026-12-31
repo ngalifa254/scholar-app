@@ -348,6 +348,36 @@ and the label for a present participle with an ellipsis character — "Saving…
 `text-lg font-bold`, `CardContent` `py-4 px-0`. So a form reads as titled
 sections of one page, not a stack of panels.
 
+The two **applicant** forms do not use `Card` any more. They use
+[form-section.tsx](../src/components/ui/form-section.tsx), which draws the same
+thing — an `<h2>` over a hairline rule, no border and no shadow — but as a real
+`<section>` with its heading as the accessible name, and with an optional fold:
+
+```tsx
+<FormSection title="Family" collapsible defaultOpen={recordHasFamilyData}>
+  <div className={FORM_GRID}>
+    <Field>…</Field>
+  </div>
+</FormSection>
+```
+
+A collapsible section opens when the record already holds something for it and
+closes when it does not — the caller decides, with `defaultOpen`. Folding one
+cannot lose an edit: the field values are the parent form's state, and only the
+markup goes away. Sections are separated by `space-y-4`, not the page's
+`space-y-6`.
+
+`FORM_GRID` is the field grid those forms lay out on:
+
+```text
+grid grid-cols-1 gap-x-3 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-3
+```
+
+One column on a phone, two on a tablet, three from `lg`; a field too wide for a
+third of the row takes `lg:col-span-2`. Those forms are `max-w-5xl`, not
+`max-w-2xl`, because three columns need the room. The gaps are a notch tighter
+than the page's rhythm because a grid of 40px controls reads as a block.
+
 Field recipe, repeated everywhere:
 
 ```tsx
@@ -357,11 +387,24 @@ Field recipe, repeated everywhere:
 </div>
 ```
 
-Two-up with `grid grid-cols-2 gap-4` (no breakpoint — these stay side by side
-on a phone), required marked with a trailing `*` in the label, placeholders are
-real Kenyan examples, never "e.g. …". `Input`/`Textarea`/`SelectTrigger` are
-all `h-10 rounded-md border-input bg-card px-3 text-sm`; `Textarea` adds
-`min-h-[80px] resize-none`. Errors are
+(`Field` from form-section.tsx is that `div`, named.) Elsewhere, two-up with
+`grid grid-cols-2 gap-4` — no breakpoint, so those stay side by side on a
+phone. Required is marked with a trailing `*` in the label; placeholders are
+real Kenyan examples, never "e.g. …".
+
+`Input`/`Textarea`/`SelectTrigger` are all
+`h-10 rounded-md border-input bg-card px-3 text-base sm:text-sm`; `Textarea`
+adds `min-h-[80px] resize-none`. **The `text-base` below `sm` is not
+decoration**: iOS Safari zooms the page when a focused field's text is under
+16px, and there is no way back out of that zoom. 16px on a phone, 14px from
+`sm` up, at a height of 40px throughout.
+
+A form whose header carries Save keeps it reachable:
+`sticky top-14 z-20` — under the 56px top bar — pulled out to the page padding
+with `-mx-6 lg:-mx-8` and painting the background back in. A form with unsaved
+changes asks before the tab closes (`beforeunload`) and before its own Back
+link navigates (the App Router never unloads the document, so that one is a
+`confirm` by hand). Errors are
 `rounded-md bg-brick-soft px-4 py-2 text-sm text-destructive` above the form, or
 a plain `text-sm text-destructive` line; successes get `role="status"`, errors
 `role="alert"`. The photo picker is a 96px dashed-border button
@@ -498,9 +541,15 @@ moves:
    rather than compress.
 
 Breakpoints in use, by frequency: `lg` (padding, sidebar, two columns of
-table), `md` (first columns to drop, login's two panes), `sm` (grid 1→2,
-stacked→row, type bump), `xl` (date column, dashboard's two lists). Form grids
-are the one thing that stay two-up at every width.
+table, the third form column), `md` (first columns to drop, login's two panes),
+`sm` (grid 1→2, stacked→row, type bump, control text 16→14px), `xl` (date
+column, dashboard's two lists).
+
+Two kinds of form grid, and they differ on a phone. The hand-written
+`grid grid-cols-2 gap-4` pairs stay two-up at every width. `FORM_GRID`, which
+the two applicant forms use, goes to **one column** below `sm` — taller on a
+phone than a pair would be, and deliberate: it is the only way three columns on
+a desktop and 16px controls on a phone both fit.
 
 ---
 

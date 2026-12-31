@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Field, FORM_GRID, FormSection } from "@/components/ui/form-section";
 import { Separator } from "@/components/ui/separator";
 import { createApplicant } from "@/lib/actions";
 import {
@@ -118,7 +118,7 @@ export default function NewApplicantWizard() {
       : null;
 
   return (
-    <main className="flex-1 p-6 lg:p-8 max-w-2xl space-y-6">
+    <main className="flex-1 max-w-5xl p-6 lg:p-8 space-y-4">
       {/* Header */}
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" asChild>
@@ -157,15 +157,10 @@ export default function NewApplicantWizard() {
 
       {/* Step 1: Personal */}
       {step === 1 && (
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Personal information</CardTitle>
-              <CardDescription>Student identity and school details.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+        <FormSection title="Personal information" description="Student identity and school details.">
+          <div className="space-y-2.5">
               {/* Photo picker */}
-              <div className="flex flex-col items-center gap-2 pb-2">
+              <div className="flex items-center gap-3">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -177,66 +172,60 @@ export default function NewApplicantWizard() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   aria-label={photoPreview ? "Change profile photo" : "Upload profile photo"}
-                className="group relative w-20 h-20 rounded-md overflow-hidden bg-sky-soft flex items-center justify-center border-2 border-dashed border-primary/30 hover:border-primary/60 transition-colors"
+                className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md border-2 border-dashed border-primary/30 bg-sky-soft transition-colors hover:border-primary/60 flex items-center justify-center"
                 >
                   {photoPreview ? (
-                    <Image src={photoPreview} alt="Preview" fill unoptimized className="object-cover" sizes="80px" />
+                    <Image src={photoPreview} alt="Preview" fill unoptimized className="object-cover" sizes="48px" />
                   ) : (
-                    <Camera className="w-7 h-7 text-primary/50 group-hover:text-primary/80 transition-colors" />
+                    <Camera className="h-5 w-5 text-primary/50 transition-colors group-hover:text-primary/80" />
                   )}
                   <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <Camera className="w-5 h-5 text-white" />
+                    <Camera className="h-4 w-4 text-white" />
                   </div>
                 </button>
                 <p className="text-xs text-muted-foreground">
-                  {photoPreview ? "Click to change photo" : "Upload profile photo (optional)"}
+                  {photoPreview ? "Profile photo — click to change" : "Profile photo — click to upload (optional)"}
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+              <div className={FORM_GRID}>
+                <Field>
                   <Label htmlFor="first-name">First name *</Label>
                   <Input id="first-name" value={form.firstName} onChange={(e) => set("firstName", e.target.value)} placeholder="John" />
-                </div>
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
                   <Label htmlFor="last-name">Last name *</Label>
                   <Input id="last-name" value={form.lastName} onChange={(e) => set("lastName", e.target.value)} placeholder="Kamau" />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="email-address">Email address</Label>
-                <Input id="email-address" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="john@example.com" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
+                  <Label htmlFor="email-address">Email address</Label>
+                  <Input id="email-address" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="john@example.com" />
+                </Field>
+                <Field>
                   <Label htmlFor="date-of-birth">Date of birth *</Label>
                   <Input id="date-of-birth" type="date" value={form.dateOfBirth} onChange={(e) => set("dateOfBirth", e.target.value)} />
-                </div>
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
                   <Label htmlFor="age">Age</Label>
                   <Input id="age" type="number" min="10" max="20" value={form.age} onChange={(e) => set("age", e.target.value)} placeholder="14" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
                   <Label htmlFor="nationality">Nationality *</Label>
                   <Input id="nationality" value={form.nationality} onChange={(e) => set("nationality", e.target.value)} placeholder="Kenyan" />
-                </div>
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
                   <Label htmlFor="location">Location</Label>
                   <Input id="location" value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="Nairobi" />
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="school">School *</Label>
-                <Input id="school" value={form.institution} onChange={(e) => set("institution", e.target.value)} placeholder="Alliance High School" />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                </Field>
+                <Field className="lg:col-span-2">
+                  <Label htmlFor="school">School *</Label>
+                  <Input id="school" value={form.institution} onChange={(e) => set("institution", e.target.value)} placeholder="Alliance High School" />
+                </Field>
+                <Field>
                   <Label htmlFor="subject-stream">Subject / Stream</Label>
                   <Input id="subject-stream" value={form.program} onChange={(e) => set("program", e.target.value)} placeholder="Sciences" />
-                </div>
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
                   <Label htmlFor="grade">Grade</Label>
                   <Select value={form.yearOfStudy} onValueChange={(v) => set("yearOfStudy", v)}>
                     <SelectTrigger id="grade"><SelectValue placeholder="Grade" /></SelectTrigger>
@@ -246,23 +235,17 @@ export default function NewApplicantWizard() {
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
+                </Field>
               </div>
-            </CardContent>
-          </Card>
-        </div>
+          </div>
+        </FormSection>
       )}
 
       {/* Step 2: Family & Guardian */}
       {step === 2 && (
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Family & Guardian</CardTitle>
-              <CardDescription>Family situation and guardian contact details.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
+        <FormSection title="Family & Guardian" description="Family situation and guardian contact details.">
+          <div className={FORM_GRID}>
+              <Field>
                 <Label htmlFor="child-status">Family situation *</Label>
                 <Select value={form.childStatus} onValueChange={(v) => set("childStatus", v)}>
                   <SelectTrigger id="child-status"><SelectValue placeholder="Select family situation" /></SelectTrigger>
@@ -274,31 +257,25 @@ export default function NewApplicantWizard() {
                     <SelectItem value="both_parents">Both Parents Present</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1.5">
+              </Field>
+              <Field>
                 <Label htmlFor="guardian-name">Guardian name</Label>
                 <Input id="guardian-name" value={form.guardianName} onChange={(e) => set("guardianName", e.target.value)} placeholder="Mary Kamau" />
-              </div>
-              <div className="space-y-1.5">
+              </Field>
+              <Field>
                 <Label htmlFor="guardian-contact">Guardian contact</Label>
                 <Input id="guardian-contact" value={form.guardianContact} onChange={(e) => set("guardianContact", e.target.value)} placeholder="+254 700 000 000" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </Field>
+          </div>
+        </FormSection>
       )}
 
       {/* Step 3: Assessment */}
       {step === 3 && (
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Academic assessment</CardTitle>
-              <CardDescription>CBC performance levels and hardship indicators.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+        <FormSection title="Academic assessment" description="CBC performance levels and hardship indicators. KJSEA results are entered on the applicant's edit page once the record exists.">
+          <div className="space-y-3">
+              <div className={FORM_GRID}>
+                <Field>
                   <Label htmlFor="academic-merit-cbc">Academic merit (CBC) *</Label>
                   <Select value={form.academicMerit} onValueChange={(v) => set("academicMerit", v)}>
                     <SelectTrigger id="academic-merit-cbc"><SelectValue placeholder="CBC level" /></SelectTrigger>
@@ -309,8 +286,8 @@ export default function NewApplicantWizard() {
                       <SelectItem value="be">Below Expectation (BE)</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-                <div className="space-y-1.5">
+                </Field>
+                <Field>
                   <Label htmlFor="character-leadership">Character &amp; Leadership *</Label>
                   <Select value={form.characterLeadership} onValueChange={(v) => set("characterLeadership", v)}>
                     <SelectTrigger id="character-leadership"><SelectValue placeholder="Select level" /></SelectTrigger>
@@ -321,13 +298,12 @@ export default function NewApplicantWizard() {
                       <SelectItem value="below_average">Below Average</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
+                </Field>
               </div>
 
-              <div className="space-y-2">
-                <Label>Hardship indicators</Label>
-                <p className="text-xs text-muted-foreground">Check all that apply.</p>
-                <div className="space-y-2.5 pt-1">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium leading-none">Hardship indicators &mdash; check all that apply</legend>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-2 pt-1 sm:grid-cols-2">
                   {([
                     { key: "hardshipChronicallyIll" as const, label: "Has a chronically ill family member" },
                     { key: "hardshipDistanceToSchool" as const, label: "Lives far from school" },
@@ -345,9 +321,9 @@ export default function NewApplicantWizard() {
                     </label>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
-              <div className="space-y-1.5">
+              <Field>
                 <Label htmlFor="notes">Notes</Label>
                 <Textarea id="notes"
                   rows={3}
@@ -355,22 +331,16 @@ export default function NewApplicantWizard() {
                   onChange={(e) => set("notes", e.target.value)}
                   placeholder="Additional observations or context..."
                 />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </Field>
+          </div>
+        </FormSection>
       )}
 
       {/* Step 4: Review */}
       {step === 4 && (
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Review &amp; Submit</CardTitle>
-              <CardDescription>Confirm applicant details before saving.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <div className="grid grid-cols-2 gap-y-3 gap-x-6">
+        <FormSection title="Review & Submit" description="Confirm applicant details before saving.">
+          <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 lg:grid-cols-4">
                 <div>
                   <p className="text-xs text-muted-foreground">Full name</p>
                   <p className="font-medium">{form.firstName} {form.lastName}</p>
@@ -435,9 +405,8 @@ export default function NewApplicantWizard() {
               {error && (
                 <p className="text-sm text-destructive bg-brick-soft px-4 py-2 rounded-md">{error}</p>
               )}
-            </CardContent>
-          </Card>
-        </div>
+          </div>
+        </FormSection>
       )}
 
       {/* Navigation */}

@@ -308,9 +308,21 @@ whose page the signed-in person could not open.
 - **Applicants** (`/applicants`) — list, detail, create, edit; scoring,
   documents, photos, CSV export; and the **Programme & scoring** side sheet,
   which holds what used to be the Settings page's first two tabs. The edit form
-  carries **Status** in its header, as its first control, and a **KJSEA
-  results** section of one dropdown per learning area with the running total
-  under it. It no longer shows or edits **Nationality** or **Programme /
+  is four sections — **Learner**, **School & KJSEA results**, **Family**,
+  **Assessment** — on the `FORM_GRID` of
+  `src/components/ui/form-section.tsx`: one column on a phone, two on a tablet,
+  three from `lg`, inside `max-w-5xl`. Family and Assessment fold, opening
+  only when the record already holds something for them; folding one cannot
+  lose an edit, because the values are the form's state and only the markup
+  goes. Its header is **sticky** under the top bar and carries **Status**, the
+  first control on the page, and **Save changes**, so neither is ever scrolled
+  away from; leaving with unsaved changes asks first, on tab close and on the
+  Back link alike. The **KJSEA results** are nine dropdowns three to a row,
+  labelled `EE1 · 8` down to `BE2 · 1`, with the running total on one line
+  under them. There is no Documents section here: applicant documents are a tab
+  on the detail page. The new-applicant wizard uses the same grid and sections,
+  one step at a time, and still has no KJSEA section — grades are entered on
+  the edit page once the record exists. It no longer shows or edits **Nationality** or **Programme /
   Subject**: both fields are still stored, still read in and submitted back
   untouched by the form, and still read by the list, its search, the dashboard
   and the CSV export — only the profile stopped asking for them.
