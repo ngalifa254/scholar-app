@@ -22,6 +22,13 @@ import { updateApplicant } from "@/lib/actions";
 import { KjseaResultsEditor } from "@/components/applicants/KjseaResults";
 import type { Applicant, ApplicantStatus, KjseaGrades } from "@/types";
 
+const STATUS_OPTIONS: Array<{ value: ApplicantStatus; label: string }> = [
+  { value: "pending", label: "Pending" },
+  { value: "reviewed", label: "Reviewed" },
+  { value: "selected", label: "Selected" },
+  { value: "rejected", label: "Rejected" },
+];
+
 interface Props {
   applicant: Applicant;
 }
@@ -93,7 +100,7 @@ export default function EditApplicantClient({ applicant: original }: Props) {
   return (
     <main className="flex-1 p-6 lg:p-8 max-w-2xl space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" asChild>
             <Link href={`/applicants/${original.id}`} className="flex items-center gap-1.5 text-muted-foreground">
@@ -106,10 +113,36 @@ export default function EditApplicantClient({ applicant: original }: Props) {
             Edit {original.firstName} {original.lastName}
           </h1>
         </div>
-        <Button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5">
-          <Save className="w-4 h-4" />
-          {saving ? "Saving…" : "Save changes"}
-        </Button>
+        <div className="flex items-center gap-3">
+          {/*
+            * Status sits in the header, the first control on the page, because
+            * it is the field most often the only reason to open this form. It
+            * appears once: the Family card below no longer carries a copy.
+            * Same state, same save -- `updateApplicant` writes it and checks
+            * `applicants.edit` exactly as it did before.
+            */}
+          <div className="flex items-center gap-2">
+            <Label htmlFor="status" className="whitespace-nowrap text-muted-foreground">
+              Status
+            </Label>
+            <Select value={form.status} onValueChange={(v) => set("status", v)}>
+              <SelectTrigger id="status" className="w-[150px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={handleSave} disabled={saving} className="flex items-center gap-1.5">
+            <Save className="w-4 h-4" />
+            {saving ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -229,10 +262,10 @@ export default function EditApplicantClient({ applicant: original }: Props) {
         </Card>
       </div>
 
-      {/* Family & Status */}
+      {/* Family */}
       <div>
         <Card>
-          <CardHeader><CardTitle>Family &amp; Status</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Family</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="child-status">Family situation</Label>
@@ -256,18 +289,6 @@ export default function EditApplicantClient({ applicant: original }: Props) {
                 <Label htmlFor="guardian-contact">Guardian contact</Label>
                 <Input id="guardian-contact" value={form.guardianContact} onChange={(e) => set("guardianContact", e.target.value)} />
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="status">Status</Label>
-              <Select value={form.status} onValueChange={(v) => set("status", v)}>
-                <SelectTrigger id="status"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="reviewed">Reviewed</SelectItem>
-                  <SelectItem value="selected">Selected</SelectItem>
-                  <SelectItem value="rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
           </CardContent>
         </Card>
