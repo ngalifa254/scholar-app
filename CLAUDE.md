@@ -236,11 +236,13 @@ requires a staff session.
   a guard fails the build. The guard is the action's **first** statement, ahead
   of input validation, so a refused caller learns nothing about what the action
   would have accepted.
-- Two actions carry a second, **conditional** guard, applied on one branch only:
-  archiving a scholar needs `scholars.archive` on top of the `scholars.edit`
-  every status change needs, and that is the only one. The tests know it by
-  name and check that it really is nested, so the exception cannot be used to
-  excuse an unconditional guard.
+- Two guards are **conditional**, applied on one branch only: archiving a
+  scholar needs `scholars.archive` on top of the `scholars.edit` every status
+  change needs, and saving a scoring weight needs `scoring.edit` on top of the
+  `settings.edit` every settings save needs. `saveSettings` reads the saved
+  weights back to decide whether one really moved, rather than trusting the
+  form. The tests name both and check each really is nested, so the exception
+  cannot be used to excuse an unconditional guard.
 - **Team membership is managed on the website, not here.** `/team` is a
   signpost to the dashboard's Settings → Team & roles, which holds the same
   `admins` list plus the role catalogue and the audit log. Student Center's own
@@ -254,9 +256,33 @@ requires a staff session.
 - **Every delete is superadmin-only**, in bulk and one at a time. The lists
   hide the button for everyone else, and the server actions check again before
   deleting. Bulk status changes need only a staff session.
+  **Every delete asks first, and its confirmation is the only dialog on
+  screen**: each list starts one through `askToDelete`, which closes the row
+  detail sheet before opening the confirmation, and neither Cancel nor Escape
+  closes it while the delete is in flight. A delete that succeeds drops the
+  row, clears the selection and reports in a toast.
+  `DropdownMenuContent` stops click propagation, because a Radix menu is
+  portalled to `document.body` but React still dispatches its clicks along the
+  React tree — so a ⋯ menu written inside a clickable row would otherwise fire
+  that row's `onClick` too. A row asks `isInteractive` rather than matching
+  tag names, since a menu item is a `<div role="menuitem">`.
+  `src/lib/delete-flows.test.ts` holds all of this.
   A bulk delete also removes each record's photos, their thumbnails and its
   documents, but keeps any file a surviving record still points at — an
   applicant and the scholar made from them share photo and document URLs.
+- **The academic record follows the learner.** Both promotions copy
+  `kjsea_grades`, `academic_merit` and `total_score` onto the new document:
+  applicant → scholar in `addSelectedApplicantToScholars`, and scholar → past
+  beneficiary in `updateScholarProgramStatus`. Both of them delete what they
+  copied from, sooner or later — archiving deletes the scholar outright, and
+  "Clear all applicants" takes the applicant — so a field a copy block forgets
+  is gone for good, and nothing on screen would say it had ever been there.
+  The three fields are additive and optional on `Scholar` and
+  `PastBeneficiary`, read back by `rowToScholar` and `rowToBeneficiary`, and
+  shown by the read-only `KjseaRecordCard` on both profiles. Neither
+  `parseScholarFormData` nor `parseBeneficiaryFormData` names them, and both
+  actions `update()` rather than `set()`, so an edit on either page cannot
+  touch them. `src/lib/academic-record.test.ts` holds all of that.
 - `/team` still checks `team.manage` on the server and redirects anyone else
   to the dashboard, even though it only holds a link: sending someone to a
   screen that would refuse them is worse than not offering it. The avatar menu
@@ -294,10 +320,32 @@ whose page the signed-in person could not open.
 - **Dashboard** (`/`) — counts, recent activity, programme summary.
 - **Applicants** (`/applicants`) — list, detail, create, edit; scoring,
   documents, photos, CSV export; and the **Programme & scoring** side sheet,
-  which holds what used to be the Settings page's first two tabs.
-- **Scholars** (`/scholars`) — list, detail, create, edit; documents and
-  programme actions.
-- **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit.
+  which holds what used to be the Settings page's first two tabs. The edit form
+  is four sections — **Learner**, **School & KJSEA results**, **Family**,
+  **Assessment** — on the `FORM_GRID` of
+  `src/components/ui/form-section.tsx`: two columns up to `lg` and three from
+  it, inside `max-w-5xl`, so short fields stay two-up on a phone the way the
+  rest of the app does. Only a field whose value will not fit in half a phone
+  row takes the whole one -- email, family situation, and date of birth, whose
+  picker button is clipped below about 157px. Family and Assessment fold, opening
+  only when the record already holds something for them; folding one cannot
+  lose an edit, because the values are the form's state and only the markup
+  goes. Its header is **sticky** under the top bar and carries **Status**, the
+  first control on the page, and **Save changes**, so neither is ever scrolled
+  away from; leaving with unsaved changes asks first, on tab close and on the
+  Back link alike. The **KJSEA results** are nine dropdowns three to a row,
+  labelled `EE1 · 8` down to `BE2 · 1`, with the running total on one line
+  under them. There is no Documents section here: applicant documents are a tab
+  on the detail page. The new-applicant wizard uses the same grid and sections,
+  one step at a time, and still has no KJSEA section — grades are entered on
+  the edit page once the record exists. It no longer shows or edits **Nationality** or **Programme /
+  Subject**: both fields are still stored, still read in and submitted back
+  untouched by the form, and still read by the list, its search, the dashboard
+  and the CSV export — only the profile stopped asking for them.
+- **Scholars** (`/scholars`) — list, detail, create, edit; documents,
+  programme actions, and a read-only **KJSEA results** card.
+- **Past beneficiaries** (`/past-beneficiaries`) — list, detail, create, edit,
+  and the same read-only **KJSEA results** card.
 - **Resources** (`/resources`) — document folders, form templates and managed
   files. Renamed from Forms; `/forms` redirects to it. Only the user-facing
   name and the code changed: the Firestore collections are still
@@ -323,31 +371,86 @@ selected for a superadmin. Results, partial success included, go to a toast.
 
 ## Scoring
 
-Implemented in `src/lib/scoring.ts`, with the weighted recompute in
-`recomputeAllScores` in `src/lib/actions.ts`.
+Implemented in `src/lib/scoring.ts`, with the KJSEA levels, learning areas and
+points in `src/lib/kjsea.ts`.
 
 Each of four criteria is scored 0–100, then combined into a single
 `total_score` using percentage weights:
 
 - **Family situation** — Double Orphan 100, Single Orphan 75, Child of Disabled
   Parent 60, Raised by Guardian 50, Both Parents Present 30.
-- **Academic merit (CBC)** — Exceeds Expectation (EE) 100, Meets Expectation
-  (ME) 70, Approaches Expectation (AE) 45, Below Expectation (BE) 20.
+- **Academic merit** — from **KJSEA points** for a finished result sheet, from
+  the older CBC level for a record that still carries one, and **0** for an
+  applicant with neither. The CBC dropdown is gone from both applicant forms:
+  a level that could still be set would let a letter override a finished
+  result sheet, and KJSEA replaced it. The field is **read-only legacy** —
+  still stored, still submitted back untouched by the edit form, and still
+  what scores anyone whose sheet is unfinished — but nothing writes a new one,
+  so an applicant created from now on starts at 0 and stays there until the
+  ninth learning area is graded. `isAcademicIncomplete` in `scoring.ts` is the
+  one place "nothing to score this from" is decided, and
+  `ACADEMIC_INCOMPLETE_LABEL` ("Academic results incomplete") the one wording:
+  the Academic column reads `Incomplete · 3 of 9`, the quick-look sheet and the
+  profile say the phrase, and the Academic filter offers it as its own option
+  rather than as a band — 0 bands as `be`, and filing a blank result sheet
+  under Below Expectation would put it beside a child who really scored there. KNEC grades each area on
+  eight levels: EE1 8, EE2 7, ME1 6, ME2 5, AE1 4, AE2 3, BE1 2, BE2 1 points.
+  There are nine learning areas, so the maximum is 72. The 0–100 score is
+  total ÷ 72 × 100, and **only when all nine carry a grade**. With one to
+  eight entered the applicant is scored from their CBC level, exactly as one
+  with no grades at all is: a result sheet is only comparable with another
+  when both are out of the same 72, and scoring a part-entered one out of
+  what happens to be filled in reads three EE1s as a perfect result — ranking
+  a child whose sheet is mostly blank above one graded ME1 throughout.
+  `isKjseaComplete` is the one place that question is asked.
+  Grades live in the additive `kjsea_grades` map on the applicant, keyed by
+  learning area id; a grade stored under an id that is no longer in the list is
+  kept in the record and left out of the total. The **fallback** keeps every
+  existing score where it is: `academic_merit` (`ee` 100, `me` 70, `ae` 45,
+  `be` 20) is untouched and still scores every applicant whose sheet is not
+  finished, so nothing moves until the ninth grade lands. **The nine learning areas in
+  `kjsea.ts` have not been checked against the official KNEC list** — the file
+  says so, and it should be confirmed before anyone relies on the totals.
 - **Character & leadership** — Excellent 100, Good 75, Average 50,
   Below Average 25.
 - **Hardship indicators** — 25 points per hardship flag, capped at 100. The four
   flags are chronically ill family member, distance to school, heavy household
   chores, and no clean water.
 
+Academic merit is **banded** for the Applicants list's filter, by the 0–100
+score rather than by raw points, so one set of thresholds covers both kinds of
+applicant: `ee` at 75+, `me` at 50+, `ae` at 25+, `be` below. 75 of 100 is 54
+of 72 points, and the four CBC levels score 100, 70, 45 and 20, so each lands
+in its own band and a record that was never graded keeps the band its level
+always meant. `KJSEA_BANDS` and `academicBandForScore` are in `kjsea.ts`;
+`academicBand` in `scoring.ts` resolves an applicant of either kind.
+
+The Applicants list's **Academic** column shows `54/72` for a finished result
+sheet, and the CBC level otherwise — with `· 3 of 9` beside it when a sheet is
+part-entered, so the row never implies points the applicant was not scored on
+and the gap is still visible from the list. It sorts on the same 0–100 score
+the ranking uses, not on the stored level (a leftover once a sheet is
+finished) and not on raw points. The profile, the edit form and the quick-look
+sheet all say `3 of 9 entered — KJSEA points count once all 9 are entered`
+(`KJSEA_PARTIAL_NOTE`), and the score breakdown names which source produced
+the number. Which rows the list shows and in what order lives in
+`src/lib/applicant-list.ts`, pure and tested against real applicants, because
+Export writes exactly the rows the filters leave on screen.
+
 Default weights are **40 / 30 / 20 / 10** (family situation / academic / character /
 hardship). They are stored in the `settings` document and are adjustable on the
 Scoring tab of the **Programme & scoring** sheet on the Applicants page, where
-they must add up to 100%. Saving them and recomputing are superadmin-only;
-staff see the sheet read-only. Recomputing every applicant's score is offered
-there and asks for confirmation first. `recomputeAllScores` reads the weights
-from `settings/1` and takes no argument, so the scores on screen are always
-explainable by what is saved: save first, then recompute. `computeScore` in `src/lib/scoring.ts` uses
-the 40/30/20/10 defaults.
+they must add up to 100%. Saving them (`scoring.edit`) and recomputing
+(`scoring.recompute`) are superadmin-only; staff see the sheet read-only.
+Recomputing every applicant's score is offered there and asks for confirmation
+first. `recomputeAllScores` reads the weights from `settings/1` and takes no
+argument, so the scores on screen are always explainable by what is saved: save
+first, then recompute.
+
+`computeScore` in `src/lib/scoring.ts` is the **only** weighted total, and it
+takes the weights as an argument, defaulting to 40/30/20/10. The recompute used
+to inline a second copy of the same arithmetic, which is how a change to one
+dimension could land in one and not the other.
 
 ## Planned, not built
 
@@ -363,7 +466,9 @@ These are not implemented — do not describe them as existing features:
 pnpm dev                 # development server
 pnpm build               # production build (what App Hosting runs)
 pnpm lint                # eslint
-pnpm test                # node:test unit tests (permissions, guards, UI gating)
+pnpm test                # node:test unit tests (permissions, guards, UI gating,
+                         # KJSEA scoring, the list, delete flows,
+                         # the carried academic record)
 npx tsc --noEmit         # type check
 pnpm desktop             # run the Electron shell
 pnpm desktop:win         # build the Windows installer

@@ -19,10 +19,14 @@ import {
   FolderOpen,
   ArrowLeft,
   ClipboardList,
+  AlertTriangle,
+  Loader2,
 } from "lucide-react";
 import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ToastViewport, useToasts } from "@/components/ui/toast";
 import { ListSearch, ListToolbar } from "@/components/ui/list-toolbar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -152,6 +156,13 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
   const [submissionsTab, setSubmissionsTab] = useState<"scholars" | "applicants">("scholars");
   const [folderSearch, setFolderSearch] = useState("");
   const [formStatusFilter, setFormStatusFilter] = useState<FormTemplate["status"] | "all">("all");
+  // Deleting a form template used to happen on the click, with no confirmation
+  // and no word of whether it worked -- the one delete in the app that asked
+  // nothing. It now asks, like every other.
+  const [deleteTarget, setDeleteTarget] = useState<FormTemplate | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { toasts, pushToast, dismissToast } = useToasts();
 
   const currentFolder = FOLDERS.find((f) => f.key === view);
 
@@ -166,9 +177,30 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
     return `${n} form${n !== 1 ? "s" : ""}`;
   }
 
-  async function handleDelete(id: string) {
-    const result = await deleteFormTemplate(id);
-    if (!result.error) setForms((prev) => prev.filter((f) => f.id !== id));
+  function askToDelete(form: FormTemplate) {
+    setDeleteError(null);
+    setDeleteTarget(form);
+  }
+
+  function closeDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    const deleted = deleteTarget;
+    setDeleting(true);
+    setDeleteError(null);
+    const result = await deleteFormTemplate(deleted.id);
+    setDeleting(false);
+    if (result.error) {
+      setDeleteError(result.error);
+      return;
+    }
+    setForms((prev) => prev.filter((f) => f.id !== deleted.id));
+    closeDelete();
+    pushToast(`${deleted.name} deleted.`);
   }
 
   // ── HOME VIEW ───────────────────────────────────────────────────────────────
@@ -518,7 +550,7 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     className="flex items-center gap-2 text-destructive"
-                                    onClick={() => handleDelete(form.id)}
+                                    onClick={() => askToDelete(form)}
                                   >
                                     <Trash2 className="w-4 h-4" /> Delete
                                   </DropdownMenuItem>
@@ -558,6 +590,38 @@ export default function ResourcesClient({ initialForms, scholars, applicants, in
         initialFiles={initialFiles.filter((file) => file.folder === view)}
         search={folderSearch}
       />
+
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleting) closeDelete(); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              Delete form template?
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            This permanently deletes{" "}
+            <span className="font-semibold text-foreground">{deleteTarget?.name}</span>.{" "}
+            <span className="font-medium text-foreground">This cannot be undone.</span>
+          </p>
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={closeDelete} disabled={deleting}>
+              Cancel
+            </Button>
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={deleting} className="gap-1.5">
+              {deleting ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+              )}
+              {deleting ? "Deleting…" : "Delete"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

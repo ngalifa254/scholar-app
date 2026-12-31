@@ -63,12 +63,40 @@ import {
   getStatusConfig,
   getScoreColor,
   formatDate,
+  isInteractive,
 } from "@/lib/utils";
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
-import { ACADEMIC_LABELS, CHILD_STATUS_LABELS } from "@/lib/scoring";
+import {
+  ACADEMIC_INCOMPLETE_LABEL,
+  ACADEMIC_LABELS,
+  CHILD_STATUS_LABELS,
+  isAcademicIncomplete,
+} from "@/lib/scoring";
+import {
+  KJSEA_BANDS,
+  KJSEA_PARTIAL_NOTE,
+  kjseaPointsLabel,
+  kjseaProgressLabel,
+} from "@/lib/kjsea";
+import { visibleApplicants, type SortKey } from "@/lib/applicant-list";
 import type { Applicant, ApplicantStatus, AcademicMerit, AppSettings } from "@/types";
 
-type SortKey = "firstName" | "institution" | "totalScore" | "appliedDate" | "status";
+/**
+ * The arrow on a sortable column heading.
+ *
+ * Declared here rather than inside the list, which would make it a new
+ * component on every render -- and the lint rule that says so had five
+ * findings in this file before the Academic column added a sixth.
+ */
+function SortIcon({ col, sort }: { col: SortKey; sort: { key: SortKey; dir: "asc" | "desc" } }) {
+  if (sort.key !== col)
+    return <ChevronUp className="w-3 h-3 text-muted-foreground/40 ml-1 inline" />;
+  return sort.dir === "asc" ? (
+    <ChevronUp className="w-3 h-3 text-primary ml-1 inline" />
+  ) : (
+    <ChevronDown className="w-3 h-3 text-primary ml-1 inline" />
+  );
+}
 
 const BULK_STATUSES: Array<{ value: ApplicantStatus; label: string }> = [
   { value: "pending", label: "Pending" },
@@ -111,7 +139,7 @@ export default function ApplicantsClient({
   const [applicants, setApplicants] = useState<Applicant[]>(initialApplicants);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ApplicantStatus | "all">(initialStatus);
-  const [academicFilter, setAcademicFilter] = useState<AcademicMerit | "all">("all");
+  const [academicFilter, setAcademicFilter] = useState<AcademicMerit | "all" | "incomplete">("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({
     key: "totalScore",
     dir: "desc",
@@ -131,35 +159,17 @@ export default function ApplicantsClient({
   const [exportingView, setExportingView] = useState(false);
   const { toasts, pushToast, dismissToast } = useToasts();
 
-  const filtered = useMemo(() => {
-    let list = [...applicants];
-
-    if (search) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (a) =>
-          `${a.firstName} ${a.lastName}`.toLowerCase().includes(q) ||
-          a.institution.toLowerCase().includes(q) ||
-          a.program.toLowerCase().includes(q) ||
-          a.email.toLowerCase().includes(q) ||
-          a.location.toLowerCase().includes(q)
-      );
-    }
-    if (statusFilter !== "all") list = list.filter((a) => a.status === statusFilter);
-    if (academicFilter !== "all") list = list.filter((a) => a.academicMerit === academicFilter);
-
-    list.sort((a, b) => {
-      const av = a[sort.key];
-      const bv = b[sort.key];
-      if (typeof av === "number" && typeof bv === "number")
-        return sort.dir === "asc" ? av - bv : bv - av;
-      return sort.dir === "asc"
-        ? String(av).localeCompare(String(bv))
-        : String(bv).localeCompare(String(av));
-    });
-
-    return list;
-  }, [applicants, search, statusFilter, academicFilter, sort]);
+  // Filtering and ordering live in src/lib/applicant-list.ts, where they are
+  // tested against real applicants. Export writes exactly these rows.
+  const filtered = useMemo(
+    () =>
+      visibleApplicants(
+        applicants,
+        { search, status: statusFilter, academic: academicFilter },
+        sort
+      ),
+    [applicants, search, statusFilter, academicFilter, sort]
+  );
 
   const selection = useRowSelection(filtered);
 
@@ -252,28 +262,39 @@ export default function ApplicantsClient({
     );
   }
 
-  function SortIcon({ col }: { col: SortKey }) {
-    if (sort.key !== col)
-      return <ChevronUp className="w-3 h-3 text-muted-foreground/40 ml-1 inline" />;
-    return sort.dir === "asc" ? (
-      <ChevronUp className="w-3 h-3 text-primary ml-1 inline" />
-    ) : (
-      <ChevronDown className="w-3 h-3 text-primary ml-1 inline" />
-    );
+  /**
+   * Opens the confirmation, and closes the detail sheet on the way.
+   *
+   * Every delete starts here, wherever it was picked from, so the
+   * confirmation is never the second dialog on screen -- the one underneath
+   * would hold the focus trap and cover it.
+   */
+  function askToDelete(applicant: Applicant) {
+    setDeleteError(null);
+    setDetailTarget(null);
+    setDeleteTarget(applicant);
+  }
+
+  function closeDelete() {
+    setDeleteTarget(null);
+    setDeleteError(null);
   }
 
   async function handleDelete() {
     if (!deleteTarget) return;
+    const deleted = deleteTarget;
     setDeleting(true);
     setDeleteError(null);
-    const result = await deleteApplicant(deleteTarget.id);
+    const result = await deleteApplicant(deleted.id);
     setDeleting(false);
     if (result.error) {
       setDeleteError(result.error);
       return;
     }
-    setApplicants((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    setApplicants((prev) => prev.filter((a) => a.id !== deleted.id));
+    selection.clear();
+    closeDelete();
+    pushToast(`${deleted.firstName} ${deleted.lastName} deleted.`);
   }
 
   async function handleClearAll() {
@@ -325,7 +346,7 @@ export default function ApplicantsClient({
             </Button>
           )}
           {canPurge && applicants.length > 0 && (
-            <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setClearAllOpen(true); }}>
+            <Button type="button" variant="outline" className="gap-1.5 text-destructive hover:text-destructive" onClick={() => { setClearAllError(null); setClearConfirmation(""); setDetailTarget(null); setClearAllOpen(true); }}>
               <Trash2 className="h-4 w-4" /> Clear applicants
             </Button>
           )}
@@ -361,16 +382,35 @@ export default function ApplicantsClient({
             <SelectItem value="rejected">Rejected</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={academicFilter} onValueChange={(v) => setAcademicFilter(v as AcademicMerit | "all")}>
-          <SelectTrigger aria-label="Filter by CBC level" className="w-[200px]">
-            <SelectValue placeholder="CBC level" />
+        {/*
+          * One filter for both kinds of applicant: a graded one is banded from
+          * their KJSEA points, an ungraded one from their CBC level, and the
+          * same four values mean the same thing either way.
+          */}
+        <Select
+          value={academicFilter}
+          onValueChange={(v) => setAcademicFilter(v as AcademicMerit | "all" | "incomplete")}
+        >
+          <SelectTrigger aria-label="Filter by academic band" className="w-[230px]">
+            <SelectValue placeholder="Academic" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All CBC levels</SelectItem>
-            <SelectItem value="ee">Exceeds Expectation</SelectItem>
-            <SelectItem value="me">Meets Expectation</SelectItem>
-            <SelectItem value="ae">Approaches Expectation</SelectItem>
-            <SelectItem value="be">Below Expectation</SelectItem>
+            <SelectItem value="all">All academic levels</SelectItem>
+            {KJSEA_BANDS.map((band) => (
+              <SelectItem key={band.id} value={band.id}>
+                {band.label}
+                {band.minPointsOfNine > 0 && (
+                  <span className="text-muted-foreground"> · {band.minPointsOfNine}+ pts</span>
+                )}
+              </SelectItem>
+            ))}
+            {/*
+              * Its own option, not a band. These applicants score 0, and 0
+              * bands as "be" -- offering them under Below Expectation would
+              * put a blank result sheet beside a child who really scored
+              * there.
+              */}
+            <SelectItem value="incomplete">{ACADEMIC_INCOMPLETE_LABEL}</SelectItem>
           </SelectContent>
         </Select>
       </ListToolbar>
@@ -404,7 +444,7 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("firstName")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Applicant <SortIcon col="firstName" />
+                  Applicant <SortIcon col="firstName" sort={sort} />
                 </button>
               </TableHead>
               <TableHead
@@ -416,11 +456,22 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("institution")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  School <SortIcon col="institution" />
+                  School <SortIcon col="institution" sort={sort} />
                 </button>
               </TableHead>
               <TableHead className="hidden lg:table-cell">Family situation</TableHead>
-              <TableHead className="hidden lg:table-cell">CBC level</TableHead>
+              <TableHead
+                className="hidden lg:table-cell"
+                aria-sort={sort.key === "academic" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleSort("academic")}
+                  className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Academic <SortIcon col="academic" sort={sort} />
+                </button>
+              </TableHead>
               <TableHead
                 aria-sort={sort.key === "totalScore" ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
               >
@@ -429,7 +480,7 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("totalScore")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Score <SortIcon col="totalScore" />
+                  Score <SortIcon col="totalScore" sort={sort} />
                 </button>
               </TableHead>
               <TableHead>Status</TableHead>
@@ -442,7 +493,7 @@ export default function ApplicantsClient({
                   onClick={() => toggleSort("appliedDate")}
                   className="cursor-pointer whitespace-nowrap rounded-sm py-1 text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  Applied <SortIcon col="appliedDate" />
+                  Applied <SortIcon col="appliedDate" sort={sort} />
                 </button>
               </TableHead>
               <TableHead className="w-10"><span className="sr-only">Actions</span></TableHead>
@@ -464,7 +515,16 @@ export default function ApplicantsClient({
                     className="group cursor-pointer hover:bg-muted"
                     tabIndex={0}
                     onClick={(event) => {
-                      if ((event.target as HTMLElement).closest("a,button")) return;
+                      /*
+                       * Anything interactive inside the row speaks for itself.
+                       * Asked of the element rather than of its tag name: a
+                       * menu item is a div with role="menuitem", and reading
+                       * only for <a> and <button> is what let picking Delete
+                       * open this sheet on top of the confirmation. The menu
+                       * panel stops its own clicks too, so this is the second
+                       * of two guards, not the only one.
+                       */
+                      if (isInteractive(event.target as HTMLElement)) return;
                       setDetailTarget(app);
                     }}
                     onKeyDown={(event) => {
@@ -517,10 +577,33 @@ export default function ApplicantsClient({
                         {CHILD_STATUS_LABELS[app.childStatus] ?? app.childStatus}
                       </span>
                     </TableCell>
+                    {/*
+                      * KJSEA points for a finished result sheet, and the CBC
+                      * level otherwise -- the same choice the score itself
+                      * makes. A part-entered sheet shows the level it is
+                      * actually scored on, with how far along it is beside
+                      * it, so the row never implies points it was not scored
+                      * on and the gap is still visible from the list.
+                      */}
                     <TableCell className="hidden lg:table-cell">
-                      <span className="text-sm">
-                        {app.academicMerit?.toUpperCase() ?? "—"}
-                      </span>
+                      {kjseaPointsLabel(app.kjseaGrades) ? (
+                        <span className="text-sm font-medium tabular-nums">
+                          {kjseaPointsLabel(app.kjseaGrades)}
+                        </span>
+                      ) : (
+                        <span className="whitespace-nowrap text-sm">
+                          {isAcademicIncomplete(app) ? (
+                            <span className="text-muted-foreground">Incomplete</span>
+                          ) : (
+                            app.academicMerit.toUpperCase()
+                          )}
+                          {kjseaProgressLabel(app.kjseaGrades) && (
+                            <span className="text-muted-foreground">
+                              {" "}&middot; {kjseaProgressLabel(app.kjseaGrades)}
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <span className={`text-sm font-bold ${getScoreColor(app.totalScore)}`}>
@@ -535,7 +618,8 @@ export default function ApplicantsClient({
                     <TableCell className="hidden whitespace-nowrap xl:table-cell text-xs text-muted-foreground">
                       {formatDate(app.appliedDate)}
                     </TableCell>
-                    <TableCell>
+                    {/* Stops the ⋯ trigger from also opening the detail sheet. */}
+                    <TableCell onClick={(event) => event.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -565,7 +649,7 @@ export default function ApplicantsClient({
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="text-destructive flex items-center gap-2"
-                                onClick={() => setDeleteTarget(app)}
+                                onClick={() => askToDelete(app)}
                               >
                                 <Trash2 className="w-4 h-4" /> Delete
                               </DropdownMenuItem>
@@ -622,7 +706,9 @@ export default function ApplicantsClient({
             variant="outline"
             size="sm"
             disabled={bulkBusy}
-            onClick={() => { setBulkDeleteError(null); setBulkDeleteOpen(true); }}
+            // Closes the detail sheet first, for the same reason a single
+            // delete does: the confirmation has to be the only dialog open.
+            onClick={() => { setBulkDeleteError(null); setDetailTarget(null); setBulkDeleteOpen(true); }}
             className="gap-1.5 text-destructive hover:text-destructive"
           >
             <Trash2 aria-hidden="true" className="h-3.5 w-3.5" /> Delete selected
@@ -674,7 +760,22 @@ export default function ApplicantsClient({
                 <div><p className="text-xs text-muted-foreground">Year of study</p><p className="mt-1 font-medium">{detailTarget.yearOfStudy}</p></div>
                 <div><p className="text-xs text-muted-foreground">Applied</p><p className="mt-1 font-medium">{formatDate(detailTarget.appliedDate)}</p></div>
                 <div><p className="text-xs text-muted-foreground">Family situation</p><p className="mt-1 font-medium">{CHILD_STATUS_LABELS[detailTarget.childStatus] ?? detailTarget.childStatus}</p></div>
-                <div><p className="text-xs text-muted-foreground">Academic merit</p><p className="mt-1 font-medium">{ACADEMIC_LABELS[detailTarget.academicMerit] ?? detailTarget.academicMerit}</p></div>
+                {/* The same rule as the row, so the two always agree. */}
+                <div>
+                  <p className="text-xs text-muted-foreground">Academic merit</p>
+                  <p className="mt-1 font-medium">
+                    {kjseaPointsLabel(detailTarget.kjseaGrades)
+                      ? `KJSEA ${kjseaPointsLabel(detailTarget.kjseaGrades)} points`
+                      : isAcademicIncomplete(detailTarget)
+                        ? ACADEMIC_INCOMPLETE_LABEL
+                        : ACADEMIC_LABELS[detailTarget.academicMerit]}
+                  </p>
+                  {kjseaProgressLabel(detailTarget.kjseaGrades) && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {kjseaProgressLabel(detailTarget.kjseaGrades)} entered &mdash; {KJSEA_PARTIAL_NOTE}
+                    </p>
+                  )}
+                </div>
                 <div><p className="text-xs text-muted-foreground">Guardian</p><p className="mt-1 font-medium">{detailTarget.guardianName || "—"}</p></div>
                 <div><p className="text-xs text-muted-foreground">Guardian contact</p><p className="mt-1 font-medium">{detailTarget.guardianContact || "—"}</p></div>
               </div>
@@ -738,10 +839,13 @@ export default function ApplicantsClient({
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) { setDeleteTarget(null); setDeleteError(null); } }}>
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleting) closeDelete(); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete applicant</DialogTitle>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              Delete applicant?
+            </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to delete{" "}
@@ -750,14 +854,17 @@ export default function ApplicantsClient({
             </span>
             ? This action cannot be undone.
           </p>
-          {deleteError && (
-            <p className="text-sm text-destructive">{deleteError}</p>
-          )}
+          {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
           <div className="flex justify-end gap-2 mt-2">
-            <Button variant="outline" onClick={() => { setDeleteTarget(null); setDeleteError(null); }} disabled={deleting}>
+            <Button type="button" variant="outline" onClick={closeDelete} disabled={deleting}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={deleting} className="gap-1.5">
+              {deleting ? (
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 aria-hidden="true" className="h-4 w-4" />
+              )}
               {deleting ? "Deleting…" : "Delete"}
             </Button>
           </div>

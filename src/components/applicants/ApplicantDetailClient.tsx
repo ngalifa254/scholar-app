@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Pencil,
   Mail,
-  MapPin,
   Calendar,
   GraduationCap,
   Loader2,
@@ -27,12 +26,20 @@ import {
 import { ApplicantAvatar } from "@/components/ui/applicant-avatar";
 import {
   CHILD_STATUS_LABELS,
+  ACADEMIC_INCOMPLETE_LABEL,
   ACADEMIC_LABELS,
   CHARACTER_LABELS,
-  CHILD_STATUS_SCORES,
-  ACADEMIC_SCORES,
-  CHARACTER_SCORES,
+  isAcademicIncomplete,
+  scoreDimensions,
+  scoredFromKjsea,
 } from "@/lib/scoring";
+import {
+  KJSEA_MAX_POINTS,
+  KJSEA_PARTIAL_NOTE,
+  kjseaProgressLabel,
+  kjseaTotalPoints,
+} from "@/lib/kjsea";
+import { KjseaResultsSummary } from "@/components/applicants/KjseaResults";
 import DocumentsTab from "@/components/applicants/DocumentsTab";
 import { addSelectedApplicantToScholars, updateApplicantStatus } from "@/lib/actions";
 import type { Applicant, ApplicantStatus } from "@/types";
@@ -99,29 +106,38 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
     app.hardshipHeavyChores,
     app.hardshipNoCleanWater,
   ].filter(Boolean).length;
-  const hardshipScore = Math.min(100, hardshipCount * 25);
 
-  const scoreDimensions = [
+  /*
+   * Read from the same functions the score was written with, so the breakdown
+   * cannot drift from the total above it -- and so academic merit reads from
+   * the KJSEA points exactly when the scoring does.
+   */
+  const dimensions = scoreDimensions(app);
+  const fromKjsea = scoredFromKjsea(app);
+  const partialProgress = kjseaProgressLabel(app.kjseaGrades);
+  const academicIncomplete = isAcademicIncomplete(app);
+  const hardshipScore = dimensions.hardship;
+
+  const breakdown = [
+    { label: "Family situation", weight: "40%", score: dimensions.childStatus, note: "" },
     {
-      label: "Family situation",
-      weight: "40%",
-      score: CHILD_STATUS_SCORES[app.childStatus] ?? 0,
-    },
-    {
-      label: "Academic merit (CBC)",
+      label: "Academic merit",
       weight: "30%",
-      score: ACADEMIC_SCORES[app.academicMerit] ?? 0,
+      score: dimensions.academic,
+      // Names the source every time, because there are two and the number
+      // alone does not say which one produced it.
+      note: fromKjsea
+        ? `from KJSEA, ${kjseaTotalPoints(app.kjseaGrades)} of ${KJSEA_MAX_POINTS} points`
+        : academicIncomplete
+          ? `${ACADEMIC_INCOMPLETE_LABEL} — ${
+              partialProgress ? `only ${partialProgress} KJSEA areas entered` : "no KJSEA results"
+            }, and no CBC level on this record`
+          : partialProgress
+            ? `from the CBC level — ${partialProgress} KJSEA areas entered, ${KJSEA_PARTIAL_NOTE}`
+            : "from the CBC level — no KJSEA results entered",
     },
-    {
-      label: "Character & Leadership",
-      weight: "20%",
-      score: CHARACTER_SCORES[app.characterLeadership] ?? 0,
-    },
-    {
-      label: "Hardship indicators",
-      weight: "10%",
-      score: hardshipScore,
-    },
+    { label: "Character & Leadership", weight: "20%", score: dimensions.character, note: "" },
+    { label: "Hardship indicators", weight: "10%", score: hardshipScore, note: "" },
   ];
 
   return (
@@ -200,9 +216,6 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   <span className="flex items-center gap-1">
                     <Mail className="w-3.5 h-3.5" /> {app.email || "—"}
                   </span>
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5" /> {app.nationality}
-                  </span>
                   {app.age > 0 && (
                     <span className="flex items-center gap-1">
                       <Calendar className="w-3.5 h-3.5" /> Age {app.age}
@@ -236,6 +249,21 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
           </TabsList>
 
           <TabsContent value="overview" className="mt-4 space-y-4">
+            <Card>
+              {/*
+                * No subtitle repeating the progress: the totals line under
+                * the grid already gives it, and it is the one that knows
+                * whether there is a CBC level to fall back on. Two sentences
+                * about the same thing is how one of them goes stale.
+                */}
+              <CardHeader>
+                <CardTitle>KJSEA results</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <KjseaResultsSummary grades={app.kjseaGrades ?? {}} academicMerit={app.academicMerit} />
+              </CardContent>
+            </Card>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-6">
               {/* Academic */}
               <Card>
@@ -244,21 +272,31 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">CBC level</span>
-                    <span className="font-semibold text-foreground">{app.academicMerit?.toUpperCase() ?? "—"}</span>
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-muted-foreground">Academic merit</span>
+                    <span className="text-right font-semibold">
+                      {fromKjsea
+                        ? `KJSEA ${kjseaTotalPoints(app.kjseaGrades)}/${KJSEA_MAX_POINTS}`
+                        : academicIncomplete
+                          ? ACADEMIC_INCOMPLETE_LABEL
+                          : ACADEMIC_LABELS[app.academicMerit]}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Performance</span>
-                    <span className="font-semibold text-right">{ACADEMIC_LABELS[app.academicMerit] ?? "—"}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
+                  {/*
+                    * Only when there is one. The CBC level is no longer asked
+                    * for anywhere; it is shown here because it is still what
+                    * an older record is scored on, and leaving it off would
+                    * make that score unexplainable.
+                    */}
+                  {!fromKjsea && !academicIncomplete && (
+                    <div className="flex justify-between gap-4 text-sm">
+                      <span className="text-muted-foreground">CBC level (legacy)</span>
+                      <span className="font-semibold">{app.academicMerit.toUpperCase()}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-4 text-sm">
                     <span className="text-muted-foreground">Character</span>
                     <span className="font-semibold">{CHARACTER_LABELS[app.characterLeadership] ?? "—"}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Programme</span>
-                    <span className="font-semibold text-right">{app.program || "—"}</span>
                   </div>
                 </CardContent>
               </Card>
@@ -338,12 +376,13 @@ export default function ApplicantDetailClient({ applicant: app }: Props) {
                 </p>
               </CardHeader>
               <CardContent className="space-y-5">
-                {scoreDimensions.map((d) => (
+                {breakdown.map((d) => (
                   <div key={d.label}>
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2">
                         <span className="text-sm font-medium">{d.label}</span>
                         <span className="text-xs text-muted-foreground">({d.weight} weight)</span>
+                        {d.note && <span className="text-xs text-muted-foreground">· {d.note}</span>}
                       </div>
                       <span className={`text-sm font-bold ${getScoreColor(d.score)}`}>
                         {d.score}/100

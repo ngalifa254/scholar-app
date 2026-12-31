@@ -1,4 +1,5 @@
 import { getStaffFirestore } from "./staff-firestore";
+import { parseKjseaGrades } from "./kjsea";
 import type {
   Applicant,
   AppSettings,
@@ -8,7 +9,7 @@ import type {
   ScholarActivityEntry,
   ApplicantStatus,
   ChildStatus,
-  AcademicMerit,
+  StoredAcademicMerit,
   CharacterLeadership,
   Scholar,
   ScholarStatus,
@@ -66,7 +67,9 @@ type ApplicantRow = {
   location: string;
   age: number;
   child_status: ChildStatus;
-  academic_merit: AcademicMerit;
+  academic_merit: StoredAcademicMerit;
+  /** The KJSEA grades map. Absent on every record entered before it existed. */
+  kjsea_grades?: Record<string, unknown> | null;
   character_leadership: CharacterLeadership;
   guardian_name: string;
   guardian_contact: string;
@@ -113,6 +116,9 @@ function rowToApplicant(row: ApplicantRow): Applicant {
     age: row.age ?? 0,
     childStatus: row.child_status,
     academicMerit: row.academic_merit,
+    // Parsed rather than trusted: anything in the map that is not one of the
+    // eight levels is left out of the scoring, not out of the record.
+    kjseaGrades: parseKjseaGrades(row.kjsea_grades),
     characterLeadership: row.character_leadership,
     guardianName: row.guardian_name ?? "",
     guardianContact: row.guardian_contact ?? "",
@@ -236,6 +242,9 @@ type ScholarRow = {
   term1_report_url?: string | null;
   term2_report_url?: string | null;
   term3_report_url?: string | null;
+  kjsea_grades?: Record<string, unknown> | null;
+  academic_merit?: StoredAcademicMerit | null;
+  total_score?: number | null;
 };
 
 function rowToScholar(row: ScholarRow): Scholar {
@@ -262,6 +271,9 @@ function rowToScholar(row: ScholarRow): Scholar {
     term1ReportUrl: row.term1_report_url ?? undefined,
     term2ReportUrl: row.term2_report_url ?? undefined,
     term3ReportUrl: row.term3_report_url ?? undefined,
+    kjseaGrades: parseKjseaGrades(row.kjsea_grades),
+    academicMerit: row.academic_merit ?? "",
+    totalScore: Number(row.total_score) || 0,
   };
 }
 
@@ -317,6 +329,9 @@ type PastBeneficiaryRow = {
   term2_report_url?: string | null;
   term3_report_url?: string | null;
   activity_log?: ScholarActivityEntry[] | null;
+  kjsea_grades?: Record<string, unknown> | null;
+  academic_merit?: StoredAcademicMerit | null;
+  total_score?: number | null;
 };
 
 function rowToBeneficiary(row: PastBeneficiaryRow): PastBeneficiary {
@@ -346,6 +361,9 @@ function rowToBeneficiary(row: PastBeneficiaryRow): PastBeneficiary {
     term2ReportUrl: row.term2_report_url ?? undefined,
     term3ReportUrl: row.term3_report_url ?? undefined,
     activityLog: row.activity_log ?? [],
+    kjseaGrades: parseKjseaGrades(row.kjsea_grades),
+    academicMerit: row.academic_merit ?? "",
+    totalScore: Number(row.total_score) || 0,
   };
 }
 

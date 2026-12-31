@@ -122,7 +122,11 @@ request leaves the origin.
 | **Hanken Grotesk** variable 100–900 | `--font-hanken` | `font-sans` | Everything else |
 
 `h1, h2, h3` get `font-family: var(--font-heading)` and `text-wrap: balance`
-from the base layer in `globals.css` — so a heading rendered as `<h1>` is
+from `@layer base` in `globals.css` — **inside the layer**, which matters: an
+unlayered rule outranks every layered one, and while this sat loose it beat
+Tailwind's own utilities. `text-wrap` is a shorthand that resets
+`text-wrap-mode`, so `truncate` on a heading quietly did nothing and the
+heading wrapped anyway. Headings may be truncated now — so a heading rendered as `<h1>` is
 already Andika and you only add `font-heading` on a non-heading element (a big
 number, a scholar's name in the photo band).
 
@@ -348,6 +352,52 @@ and the label for a present participle with an ellipsis character — "Saving…
 `text-lg font-bold`, `CardContent` `py-4 px-0`. So a form reads as titled
 sections of one page, not a stack of panels.
 
+The two **applicant** forms do not use `Card` any more. They use
+[form-section.tsx](../src/components/ui/form-section.tsx), which draws the same
+thing — an `<h2>` over a hairline rule, no border and no shadow — but as a real
+`<section>` with its heading as the accessible name, and with an optional fold:
+
+```tsx
+<FormSection title="Family" collapsible defaultOpen={recordHasFamilyData}>
+  <div className={FORM_GRID}>
+    <Field>…</Field>
+  </div>
+</FormSection>
+```
+
+A collapsible section opens when the record already holds something for it and
+closes when it does not — the caller decides, with `defaultOpen`. Folding one
+cannot lose an edit: the field values are the parent form's state, and only the
+markup goes away. Sections are separated by `space-y-4`, not the page's
+`space-y-6`.
+
+`FORM_GRID` is the field grid those forms lay out on:
+
+```text
+grid grid-cols-2 gap-x-3 gap-y-2.5 lg:grid-cols-3
+```
+
+**Two columns on a phone**, not one — short fields stay two-up at every width,
+as the rest of the app does. Three from `lg`. Those forms are `max-w-5xl`, not
+`max-w-2xl`, because three columns need the room, and the gaps are a notch
+tighter than the page's rhythm because a grid of 40px controls reads as a
+block.
+
+Two escape hatches, and the reason each exists:
+
+| Class | Phone | Tablet | Desktop | For |
+| --- | --- | --- | --- | --- |
+| *(default)* | ½ | ½ | ⅓ | First name, Age, Grade, a KJSEA level |
+| `FIELD_WIDE` | full | ½ | ⅓ | Email, Family situation, Date of birth |
+| `col-span-2 sm:col-span-1 lg:col-span-2` | full | ½ | ⅔ | School |
+
+**Date of birth is `FIELD_WIDE` for a measured reason**: a `type="date"` input
+needs 157px to show `04/02/2010` and its picker button at 16px, and half a
+390px phone row is 131px — the button gets clipped and cannot be tapped. It
+pairs with Age from `sm` up, where there is room. Age pairs with Location on a
+phone instead. Guardian contact does still scroll its value at that width, as
+any narrow text input does; that is the input working, not breaking.
+
 Field recipe, repeated everywhere:
 
 ```tsx
@@ -357,11 +407,24 @@ Field recipe, repeated everywhere:
 </div>
 ```
 
-Two-up with `grid grid-cols-2 gap-4` (no breakpoint — these stay side by side
-on a phone), required marked with a trailing `*` in the label, placeholders are
-real Kenyan examples, never "e.g. …". `Input`/`Textarea`/`SelectTrigger` are
-all `h-10 rounded-md border-input bg-card px-3 text-sm`; `Textarea` adds
-`min-h-[80px] resize-none`. Errors are
+(`Field` from form-section.tsx is that `div`, named.) Elsewhere, two-up with
+`grid grid-cols-2 gap-4` — no breakpoint, so those stay side by side on a
+phone. Required is marked with a trailing `*` in the label; placeholders are
+real Kenyan examples, never "e.g. …".
+
+`Input`/`Textarea`/`SelectTrigger` are all
+`h-10 rounded-md border-input bg-card px-3 text-base sm:text-sm`; `Textarea`
+adds `min-h-[80px] resize-none`. **The `text-base` below `sm` is not
+decoration**: iOS Safari zooms the page when a focused field's text is under
+16px, and there is no way back out of that zoom. 16px on a phone, 14px from
+`sm` up, at a height of 40px throughout.
+
+A form whose header carries Save keeps it reachable:
+`sticky top-14 z-20` — under the 56px top bar — pulled out to the page padding
+with `-mx-6 lg:-mx-8` and painting the background back in. A form with unsaved
+changes asks before the tab closes (`beforeunload`) and before its own Back
+link navigates (the App Router never unloads the document, so that one is a
+`confirm` by hand). Errors are
 `rounded-md bg-brick-soft px-4 py-2 text-sm text-destructive` above the form, or
 a plain `text-sm text-destructive` line; successes get `role="status"`, errors
 `role="alert"`. The photo picker is a 96px dashed-border button
@@ -498,9 +561,14 @@ moves:
    rather than compress.
 
 Breakpoints in use, by frequency: `lg` (padding, sidebar, two columns of
-table), `md` (first columns to drop, login's two panes), `sm` (grid 1→2,
-stacked→row, type bump), `xl` (date column, dashboard's two lists). Form grids
-are the one thing that stay two-up at every width.
+table, the third form column), `md` (first columns to drop, login's two panes),
+`sm` (grid 1→2, stacked→row, type bump, control text 16→14px), `xl` (date
+column, dashboard's two lists).
+
+Both kinds of form grid keep short fields two-up on a phone: the hand-written
+`grid grid-cols-2 gap-4` pairs, and `FORM_GRID`, which starts at
+`grid-cols-2`. A field only takes the whole phone row when its value does not
+fit in half of one — see `FIELD_WIDE` under Forms.
 
 ---
 

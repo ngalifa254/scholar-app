@@ -8,9 +8,10 @@ import { isApplicantStatus, isScholarStatus } from "./statuses";
 import { getSettings } from "./db";
 import { privateFileUrl, uploadStaffFile, uploadStaffPhoto, deleteStaffFile, deleteStaffPhoto } from "./staff-storage";
 import { computeScore } from "./scoring";
+import { parseKjseaGrades } from "./kjsea";
 import { CLEAR_APPLICANTS_CONFIRMATION } from "./confirmations";
 import { isPhotoObjectPath } from "./photo-variants";
-import type { ApplicantStatus, AppSettings, ChildStatus, AcademicMerit, CharacterLeadership, ScholarStatus, BeneficiaryStatus, FormDocumentFolder } from "@/types";
+import type { ApplicantStatus, AppSettings, ChildStatus, StoredAcademicMerit, CharacterLeadership, ScholarStatus, BeneficiaryStatus, FormDocumentFolder } from "@/types";
 
 /**
  * Stores a profile photo and the 128px and 600px thumbnails the lists and
@@ -21,9 +22,30 @@ async function uploadProfilePhoto(file: File): Promise<string | null> {
   return privateFileUrl(path);
 }
 
+/**
+ * Reads a form field that carries JSON, returning `null` rather than throwing.
+ *
+ * The KJSEA grades are a map, and a form field is a string, so they travel as
+ * JSON. A malformed value is treated as "no grades", which the scoring already
+ * knows how to handle, rather than failing the whole save.
+ */
+function readJsonField(value: FormDataEntryValue | null): unknown {
+  if (typeof value !== "string" || value === "") return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
 function parseApplicantFormData(fd: FormData) {
   const childStatus = String(fd.get("childStatus") ?? "") as ChildStatus;
-  const academicMerit = String(fd.get("academicMerit") ?? "") as AcademicMerit;
+  const academicMerit = String(fd.get("academicMerit") ?? "") as StoredAcademicMerit;
+  // A form that sends no grades field at all leaves the stored map alone; one
+  // that sends "{}" has really cleared it. The difference matters on an
+  // update, where writing `{}` over somebody's grades would lose them.
+  const gradesField = fd.get("kjseaGrades");
+  const kjseaGrades = parseKjseaGrades(readJsonField(gradesField));
   const characterLeadership = String(fd.get("characterLeadership") ?? "") as CharacterLeadership;
   const hardshipChronicallyIll = fd.get("hardshipChronicallyIll") === "true";
   const hardshipDistanceToSchool = fd.get("hardshipDistanceToSchool") === "true";
@@ -33,6 +55,7 @@ function parseApplicantFormData(fd: FormData) {
   const totalScore = computeScore({
     childStatus,
     academicMerit,
+    kjseaGrades,
     characterLeadership,
     hardshipChronicallyIll,
     hardshipDistanceToSchool,
@@ -53,6 +76,7 @@ function parseApplicantFormData(fd: FormData) {
     age: Number(fd.get("age") ?? 0),
     child_status: childStatus,
     academic_merit: academicMerit,
+    ...(gradesField === null ? {} : { kjsea_grades: kjseaGrades }),
     character_leadership: characterLeadership,
     guardian_name: String(fd.get("guardianName") ?? ""),
     guardian_contact: String(fd.get("guardianContact") ?? ""),
@@ -387,6 +411,19 @@ export async function addSelectedApplicantToScholars(
       grade8_report_url: applicant.grade8_report_url ?? null,
       recommendation_url: applicant.recommendation_url ?? null,
       other_docs: Array.isArray(applicant.other_docs) ? applicant.other_docs : [],
+      /*
+       * The academic record travels with the learner.
+       *
+       * It used not to: promotion copied the name, the school, the guardian
+       * and the documents, and left the KJSEA grades and the score behind on
+       * the applicant record -- which is deleted the first time somebody
+       * clears applicants. A scholar's result sheet is the reason they were
+       * chosen, and it should still be readable on their page years later.
+       * Nothing here edits it; the scholar forms do not touch these fields.
+       */
+      kjsea_grades: applicant.kjsea_grades ?? {},
+      academic_merit: applicant.academic_merit ?? "",
+      total_score: Number(applicant.total_score) || 0,
       created_at: new Date().toISOString(),
     });
   }
@@ -521,6 +558,12 @@ export async function updateScholarProgramStatus(
         term2_report_url: scholar.term2_report_url ?? null,
         term3_report_url: scholar.term3_report_url ?? null,
         activity_log: Array.isArray(scholar.activity_log) ? scholar.activity_log : [],
+        // Carried on, for the same reason it was carried onto the scholar:
+        // archiving deletes the scholar record, so anything not copied here
+        // is gone.
+        kjsea_grades: scholar.kjsea_grades ?? {},
+        academic_merit: scholar.academic_merit ?? "",
+        total_score: Number(scholar.total_score) || 0,
       });
     }
     await ref.delete();
@@ -827,13 +870,34 @@ export async function deleteManagedFormFile(id: string): Promise<{ error?: strin
 
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
+/**
+ * Writes `settings/1`: the programme dates and quota, and the four scoring
+ * weights.
+ *
+ * Two permissions, because the document holds two things. `settings.edit`
+ * covers the programme fields and is demanded of every caller. Changing a
+ * weight needs `scoring.edit` on top, and only on the branch that really
+ * changes one -- the weights decide who is selected, so they are not a
+ * programme date. The saved weights are read back here rather than taken on
+ * trust from the form: a server action is a public endpoint, so "did this
+ * change a weight" is a question only the stored document can answer.
+ */
 export async function saveSettings(
   settings: AppSettings
 ): Promise<{ error?: string }> {
-  // The scoring weights live in this document, and the weights decide who is
-  // selected.
   const denied = await requirePermission("settings.edit");
   if (denied) return denied;
+
+  const saved = await getSettings();
+  const weightsChanged =
+    settings.scoringChildStatus !== saved.scoringChildStatus ||
+    settings.scoringAcademic !== saved.scoringAcademic ||
+    settings.scoringCharacter !== saved.scoringCharacter ||
+    settings.scoringHardship !== saved.scoringHardship;
+  if (weightsChanged) {
+    const deniedWeights = await requirePermission("scoring.edit");
+    if (deniedWeights) return deniedWeights;
+  }
 
   const db = await getStaffFirestore();
   const payload = {
@@ -878,31 +942,38 @@ export async function recomputeAllScores(): Promise<{ updated: number; error?: s
 
   type Row = {
     id: string;
-    child_status: string;
-    academic_merit: string;
-    character_leadership: string;
+    child_status: ChildStatus;
+    academic_merit: StoredAcademicMerit;
+    kjsea_grades?: Record<string, unknown> | null;
+    character_leadership: CharacterLeadership;
     hardship_chronically_ill: boolean;
     hardship_distance_to_school: boolean;
     hardship_heavy_chores: boolean;
     hardship_no_clean_water: boolean;
   };
 
-  const { CHILD_STATUS_SCORES, ACADEMIC_SCORES, CHARACTER_SCORES } = await import("./scoring");
-
   const updates = snapshot.docs.map((document) => {
     const row = { ...document.data(), id: document.id } as Row;
-    const hardshipCount = [
-      row.hardship_chronically_ill,
-      row.hardship_distance_to_school,
-      row.hardship_heavy_chores,
-      row.hardship_no_clean_water,
-    ].filter(Boolean).length;
-    const hardshipScore = Math.min(100, hardshipCount * 25);
-    const total_score = Math.round(
-      (CHILD_STATUS_SCORES[row.child_status] ?? 0) * (weights.scoringChildStatus / 100) +
-      (ACADEMIC_SCORES[row.academic_merit] ?? 0) * (weights.scoringAcademic / 100) +
-      (CHARACTER_SCORES[row.character_leadership] ?? 0) * (weights.scoringCharacter / 100) +
-      hardshipScore * (weights.scoringHardship / 100)
+    // The same function the forms score with, so a recompute can never
+    // disagree with what a save would have written -- including the fall back
+    // to the CBC level for a record with no KJSEA grades.
+    const total_score = computeScore(
+      {
+        childStatus: row.child_status,
+        academicMerit: row.academic_merit,
+        kjseaGrades: parseKjseaGrades(row.kjsea_grades),
+        characterLeadership: row.character_leadership,
+        hardshipChronicallyIll: row.hardship_chronically_ill,
+        hardshipDistanceToSchool: row.hardship_distance_to_school,
+        hardshipHeavyChores: row.hardship_heavy_chores,
+        hardshipNoCleanWater: row.hardship_no_clean_water,
+      },
+      {
+        childStatus: weights.scoringChildStatus,
+        academic: weights.scoringAcademic,
+        character: weights.scoringCharacter,
+        hardship: weights.scoringHardship,
+      }
     );
     return { id: row.id, total_score };
   });

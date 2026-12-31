@@ -6,6 +6,7 @@ import { useCan } from "@/components/auth/permissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileBand } from "@/components/ui/profile-band";
+import { KjseaRecordCard } from "@/components/applicants/KjseaResults";
 import { withBasePath } from "@/lib/base-path";
 import type { PastBeneficiary, BeneficiaryStatus } from "@/types";
 
@@ -46,6 +47,13 @@ export default function BeneficiaryDetailClient({ beneficiary: b }: Props) {
         subtitle={b.highSchool}
         status={cfg}
         details={[b.yearGraduated > 0 ? `Class of ${b.yearGraduated}` : "", b.location].filter(Boolean)}
+      />
+
+      <KjseaRecordCard
+        grades={b.kjseaGrades}
+        academicMerit={b.academicMerit}
+        totalScore={b.totalScore}
+        sourceLabel="scholar record"
       />
 
       {/* Info */}

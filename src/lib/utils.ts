@@ -72,3 +72,24 @@ export function getRankMedal(rank: number): string {
   if (rank === 3) return "🥉";
   return `#${rank}`;
 }
+
+/**
+ * Whether a click landed on something that already handles clicks itself.
+ *
+ * The three record lists make a whole row clickable, which means the row has
+ * to let anything interactive inside it speak for itself. Asked of the element
+ * and its ancestors rather than of a list of tag names: a Radix menu item is a
+ * `<div role="menuitem">`, and a guard that read only for `<a>` and `<button>`
+ * let "Delete" in the row menu also open the row's detail sheet -- which then
+ * held the focus trap and covered the delete confirmation.
+ *
+ * `[data-row-ignore]` is the opt-in for anything this cannot recognise.
+ */
+export function isInteractive(target: HTMLElement | null): boolean {
+  return Boolean(
+    target?.closest(
+      'a,button,input,select,textarea,label,[role="menuitem"],[role="menuitemcheckbox"],' +
+        '[role="menuitemradio"],[role="option"],[role="dialog"],[role="menu"],[data-row-ignore]'
+    )
+  );
+}
